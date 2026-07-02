@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Đời Sống Việt | Vietnam Life Simulator Extreme</title>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600&family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+  
+  <!-- Modular Stylesheet -->
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+  <!-- Canvas hiệu ứng đồ họa phủ cực đẹp -->
+  <canvas id="effect-canvas"></canvas>
+
+  <!-- ==========================================
+       1. START SCREEN
+       ========================================== -->
+  <div id="start-screen" class="screen active">
+    <div class="start-container glass-panel">
+      <div class="game-logo">ĐỜI SỐNG VIỆT</div>
+      <div class="game-subtitle">VIETNAM LIFE SIMULATOR EXTREME</div>
+      <div style="margin-bottom: 30px; color: var(--color-text-muted); font-size: 0.95rem; line-height: 1.6;">
+        Chào mừng bạn đến với phiên bản Siêu Đột Phá. Giả lập chân thực nền kinh tế Việt Nam với Sàn chứng khoán, Thuế khóa, Trốn thuế pháp lý, Hôn nhân gia tộc quyền quý, Nuôi con thiên tài / báo nợ, Đối thủ chính trường cản lối và Vay vốn ngân hàng vĩ mô.
+      </div>
+      <div class="start-btn-group">
+        <button class="btn-primary" onclick="startGame(true)">
+          ĐẦU THAI NGẪU NHIÊN
+        </button>
+        <button class="btn-secondary" onclick="showCustomScreen()">
+          TỰ QUYẾT ĐỊNH SỐ PHẬN
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================
+       2. CHARACTER CREATION SCREEN
+       ========================================== -->
+  <div id="custom-screen" class="screen">
+    <div class="custom-container glass-panel">
+      <h2 class="custom-title">TỰ QUYẾT ĐỊNH SỐ PHẬN</h2>
+      <div class="form-group">
+        <label for="char-name">Họ & Tên nhân vật</label>
+        <input type="text" id="char-name" class="form-input" placeholder="Ví dụ: Nguyễn Văn Nam" required>
+      </div>
+      
+      <div class="form-group">
+        <label>Giới tính</label>
+        <div class="gender-selector">
+          <div class="gender-option selected" id="gender-nam" onclick="setCustomGender('Nam')">Nam</div>
+          <div class="gender-option" id="gender-nu" onclick="setCustomGender('Nữ')">Nữ</div>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="char-province">Quê quán (Tỉnh / Thành phố)</label>
+        <select id="char-province" class="form-select">
+          <!-- Populated by JS -->
+        </select>
+      </div>
+
+      <div style="margin-top: 30px;" class="start-btn-group">
+        <button class="btn-primary" onclick="startGame(false)">
+          BẮT ĐẦU CUỘC ĐỜI MỚI
+        </button>
+        <button class="btn-secondary" onclick="showStartScreen()">
+          QUAY LẠI
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================
+       3. MAIN PLAYING GAME SCREEN
+       ========================================== -->
+  <div id="main-screen" class="screen">
+    <header class="game-header">
+      <div class="game-header-title">ĐỜI SỐNG VIỆT</div>
+      <div class="header-finance-row">
+        <div class="cash-display">
+          💵 <span id="cash-value">0</span> đ
+        </div>
+        <div class="debt-display" id="header-debt-box" style="display:none;">
+          ⚠️ Nợ: <span id="debt-value">0</span> đ
+        </div>
+      </div>
+    </header>
+
+    <div class="game-grid">
+      <!-- Cột Trái: Hồ Sơ & Chỉ số -->
+      <aside class="left-sidebar">
+        <!-- Hồ sơ -->
+        <div class="profile-card glass-panel">
+          <div class="avatar-wrapper" id="profile-avatar">👶</div>
+          <h3 class="profile-name" id="profile-name">Nguyễn Văn A</h3>
+          <p class="profile-age-job" id="profile-job">Trẻ sơ sinh (0 tuổi)</p>
+          <p class="profile-education" id="profile-education" style="font-size:0.75rem; color:var(--color-prestige); margin-top:2px; font-weight: 600; text-align: center;">Chưa đi học</p>
+          
+          <div class="profile-details">
+            <div class="profile-detail-row">
+              <span class="profile-detail-label">Giới tính:</span>
+              <span class="profile-detail-val" id="profile-gender">Nam</span>
+            </div>
+            <div class="profile-detail-row">
+              <span class="profile-detail-label">Quê quán:</span>
+              <span class="profile-detail-val" id="profile-hometown">Hà Nội</span>
+            </div>
+            <div class="profile-detail-row">
+              <span class="profile-detail-label">Gia cảnh:</span>
+              <span class="profile-detail-val" id="profile-background" style="font-size:0.75rem;text-align:right;">Chưa nhận thức (???)</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sĩ quan / Chính trị Progress Bar -->
+        <div class="stats-card glass-panel" id="career-progress-card" style="display:none;">
+          <h4 class="stats-title" id="career-progress-title">Tiến trình chính trị</h4>
+          <div class="stat-row">
+            <div class="stat-label-wrap">
+              <span id="career-progress-lbl">Thành tích tích lũy</span>
+              <span id="career-progress-val">0%</span>
+            </div>
+            <div class="stat-bar-outer">
+              <div class="stat-bar-inner" id="career-progress-bar" style="width: 0%; background: linear-gradient(90deg, #38bdf8, #0ea5e9);"></div>
+            </div>
+          </div>
+          <button class="btn-mini" id="btn-career-boost" style="width:100%; margin-top:8px; background: rgba(245,158,11,0.15); color:#f59e0b; border:1px solid rgba(245,158,11,0.3);" onclick="boostCareerPath()">Chạy chức chạy quyền (Đút lót)</button>
+        </div>
+
+        <!-- Vay Vốn Ngân Hàng Quick Panel -->
+        <div class="loan-summary-card glass-panel" id="loan-sidebar-card">
+          <div class="panel-section-title">🏦 Tín Dụng & Vay Vốn</div>
+          <div id="loan-sidebar-content" style="margin-bottom:8px; color:var(--color-text-muted);">
+            Không có khoản nợ ngân hàng nào.
+          </div>
+          <button class="btn-mini btn-mini-buy" style="width:100%; padding:6px;" onclick="openLoanModal()">Yêu cầu vay vốn</button>
+        </div>
+
+        <!-- Các Chỉ số -->
+        <div class="stats-card glass-panel">
+          <h4 class="stats-title">Chỉ số cá nhân</h4>
+          
+          <!-- Happiness -->
+          <div class="stat-row">
+            <div class="stat-label-wrap"><span>😊 Hạnh phúc</span><span id="stat-happiness-val">50%</span></div>
+            <div class="stat-bar-outer"><div class="stat-bar-inner" id="stat-happiness" style="width: 50%;"></div></div>
+          </div>
+          <!-- Health -->
+          <div class="stat-row">
+            <div class="stat-label-wrap"><span>❤️ Sức khỏe</span><span id="stat-health-val">50%</span></div>
+            <div class="stat-bar-outer"><div class="stat-bar-inner" id="stat-health" style="width: 50%;"></div></div>
+          </div>
+          <!-- Intellect -->
+          <div class="stat-row">
+            <div class="stat-label-wrap"><span>🧠 Trí tuệ</span><span id="stat-intellect-val">50%</span></div>
+            <div class="stat-bar-outer"><div class="stat-bar-inner" id="stat-intellect" style="width: 50%;"></div></div>
+          </div>
+          <!-- Appearance -->
+          <div class="stat-row">
+            <div class="stat-label-wrap"><span>✨ Ngoại hình</span><span id="stat-appearance-val">50%</span></div>
+            <div class="stat-bar-outer"><div class="stat-bar-inner" id="stat-appearance" style="width: 50%;"></div></div>
+          </div>
+          <!-- Prestige -->
+          <div class="stat-row">
+            <div class="stat-label-wrap"><span>👑 Uy tín</span><span id="stat-prestige-val">50%</span></div>
+            <div class="stat-bar-outer"><div class="stat-bar-inner" id="stat-prestige" style="width: 50%;"></div></div>
+          </div>
+          <!-- Integrity -->
+          <div class="stat-row">
+            <div class="stat-label-wrap"><span>⚖️ Liêm chính</span><span id="stat-integrity-val">80%</span></div>
+            <div class="stat-bar-outer"><div class="stat-bar-inner" id="stat-integrity" style="width: 80%;"></div></div>
+          </div>
+          <!-- Relationships -->
+          <div class="stat-row">
+            <div class="stat-label-wrap"><span>🤝 Quan hệ</span><span id="stat-relationships-val">50%</span></div>
+            <div class="stat-bar-outer"><div class="stat-bar-inner" id="stat-relationships" style="width: 50%;"></div></div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Cột Giữa: Sự kiện & Nhật ký -->
+      <main class="main-console">
+        <!-- Event Card -->
+        <div class="event-container glass-panel" id="event-container">
+          <div class="empty-console-state">
+            <div class="empty-icon">🌱</div>
+            <h3>Khởi động cuộc đời mới</h3>
+          </div>
+        </div>
+
+        <!-- Life Log -->
+        <div class="log-card glass-panel">
+          <div class="log-header-wrap">
+            <h4 class="log-title">Nhật ký cuộc đời</h4>
+            <span style="font-size:0.75rem; color:var(--color-text-muted);" id="current-stage">Thời thơ ấu</span>
+          </div>
+          <div class="log-stream" id="log-stream"></div>
+        </div>
+
+        <!-- Controls -->
+        <div class="controls-panel">
+          <button class="btn-age-up" id="btn-age-up" onclick="ageUp()">
+            +1 Tuổi (Quyết định)
+          </button>
+          <button class="btn-action-s" id="btn-action-s" onclick="triggerActionS()">
+            S
+          </button>
+        </div>
+      </main>
+
+      <!-- Cột Phải: Tabs -->
+      <aside class="right-sidebar">
+        <div class="sidebar-tabs">
+          <button class="sidebar-tab-btn active" id="tab-btn-assets" onclick="switchSidebarTab('assets')">💼 Tài chính</button>
+          <button class="sidebar-tab-btn" id="tab-btn-family" onclick="switchSidebarTab('family')">👪 Gia đình</button>
+          <button class="sidebar-tab-btn" id="tab-btn-activities" onclick="switchSidebarTab('activities')">🎭 Hoạt động</button>
+        </div>
+
+        <!-- TAB 1: TÀI CHÍNH (Stocks, Properties, Vehicles, Startup, Taxes) -->
+        <div id="tab-assets" class="tab-content-panel active">
+          <!-- Economy Ticker -->
+          <div class="economy-news-ticker" id="economy-news-ticker">
+            📰 Tin kinh tế: Thị trường bắt đầu chu kỳ tài chính mới.
+          </div>
+
+          <!-- Stock Market -->
+          <div class="right-panel-card glass-panel">
+            <div class="panel-section-title">📊 Sàn chứng khoán Việt Nam</div>
+            <table class="stock-ticker-table">
+              <thead>
+                <tr>
+                  <th>Mã</th>
+                  <th>Giá (đ)</th>
+                  <th>Biến động</th>
+                  <th>Sở hữu</th>
+                  <th>Hành động</th>
+                </tr>
+              </thead>
+              <tbody id="stocks-tbody">
+                <!-- Injected by JS -->
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Cổ đông lớn các tập đoàn sàn HoSE -->
+          <div class="right-panel-card glass-panel" id="major-shareholder-card" style="display:none;">
+            <div class="panel-section-title">🏛️ Hội Đồng Quản Trị sở hữu</div>
+            <div id="major-shareholder-list" style="font-size:0.75rem; color:var(--color-text-muted); display:flex; flex-direction:column; gap:4px;">
+              Chưa nắm giữ vị thế lớn tại doanh nghiệp nào.
+            </div>
+          </div>
+
+          <!-- Tax Compliance -->
+          <div class="right-panel-card glass-panel tax-box">
+            <div class="panel-section-title" style="color:var(--color-integrity); margin-bottom:4px;">⚖️ Kê Khai Thuế & Luật Pháp</div>
+            <div id="tax-info-details" style="margin-bottom:6px;">Thuế TNCN: 15% thu nhập hàng năm.</div>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <input type="checkbox" id="tax-evasion-checkbox" onchange="toggleTaxEvasion()" style="cursor:pointer;">
+              <label for="tax-evasion-checkbox" style="font-weight:600; cursor:pointer; color:#f87171;">Lập báo cáo khống trốn thuế (Rủi ro cao)</label>
+            </div>
+          </div>
+
+          <!-- Danh sách công ty khởi nghiệp động -->
+          <div id="startup-companies-list"></div>
+          
+          <button class="btn-primary" id="btn-found-startup" onclick="openStartupCreation()" style="font-size:0.85rem;padding:10px; margin-top: 10px;">
+            🚀 Khởi nghiệp (200M đ & Trí tuệ >70%)
+          </button>
+
+          <!-- Bất Động Sản -->
+          <div class="right-panel-card glass-panel">
+            <div class="panel-section-title">
+              <span>🏠 Bất Động Sản</span>
+              <button class="btn-mini btn-mini-buy" onclick="openRealEstateMarket()">Mua đất</button>
+            </div>
+            <div id="assets-realestate-list">
+              <div style="font-size:0.75rem;color:var(--color-text-muted);text-align:center;padding:5px;">Chưa sở hữu tài sản đất đai.</div>
+            </div>
+          </div>
+
+          <!-- Phương Tiện Xe Cộ -->
+          <div class="right-panel-card glass-panel">
+            <div class="panel-section-title">
+              <span>🏍️ Phương Tiện Xe Cộ</span>
+              <button class="btn-mini btn-mini-buy" onclick="openVehicleMarket()">Mua xe</button>
+            </div>
+            <div id="assets-vehicles-list">
+              <div style="font-size:0.75rem;color:var(--color-text-muted);text-align:center;padding:5px;">Chưa sở hữu phương tiện nào.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: GIA ĐÌNH (Spouse, Children, Siblings, Parents) -->
+        <div id="tab-family" class="tab-content-panel">
+          <div class="right-panel-card glass-panel" style="flex-grow:1; display:flex; flex-direction:column; gap:10px;">
+            <div class="panel-section-title">👪 Thành viên gia đình</div>
+            <div id="family-list" style="overflow-y:auto; flex-grow:1; display:flex; flex-direction:column; gap:8px;"></div>
+            <button class="btn-primary" id="btn-have-baby" onclick="haveBaby()" style="font-size:0.85rem;padding:8px 0;display:none;">
+              👶 Sinh con (Chi phí 80 Triệuđ)
+            </button>
+          </div>
+        </div>
+
+        <!-- TAB 3: HOẠT ĐỘNG (Dating, Bar, Hospital, Charity, Casino, Social) -->
+        <div id="tab-activities" class="tab-content-panel">
+          <div class="right-panel-card glass-panel" style="display:flex; flex-direction:column; gap:10px;">
+            <div class="panel-section-title">🎭 Trải nghiệm xã hội</div>
+            <button class="activity-btn" id="act-matchmake" onclick="activityAction('matchmake')">❤️ Tìm kiếm xem mắt (10M đ) <span>➔</span></button>
+            <button class="activity-btn" id="act-bar" onclick="activityAction('bar')">🍸 Đi Bar sàn / Câu lạc bộ (5M đ) <span>➔</span></button>
+            <button class="activity-btn" id="act-hospital" onclick="activityAction('hospital')">🏥 Khám bệnh / Chăm sóc sức khỏe (2M đ) <span>➔</span></button>
+            <button class="activity-btn" id="act-charity" onclick="activityAction('charity')">⭐ Quyên góp thiện nguyện (10M đ) <span>➔</span></button>
+            <button class="activity-btn" id="act-taixiu" onclick="openTaiXiuMiniGame()">🎲 Lắc Tài Xỉu cờ bạc online <span>➔</span></button>
+            <button class="activity-btn" id="act-vietlott" onclick="activityAction('vietlott')">🎫 Mua vé số Vietlott Jackpot (50k đ) <span>➔</span></button>
+            <button class="activity-btn" id="act-reunion" onclick="activityAction('reunion')">🏫 Tham gia họp lớp cấp 3 / ĐH (2M đ) <span>➔</span></button>
+            <button class="activity-btn" id="act-travel-domestic" onclick="activityAction('travel_domestic')">✈️ Đi du lịch trong nước (15M đ) <span>➔</span></button>
+            <button class="activity-btn" id="act-travel-intl" onclick="activityAction('travel_intl')">🌍 Đi du lịch quốc tế VIP (100M đ) <span>➔</span></button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- ==========================================
+       4. GAME OVER SCREEN
+       ========================================== -->
+  <div id="gameover-screen" class="screen">
+    <div class="gameover-container glass-panel">
+      <h2 class="gameover-title">CUỘC ĐỜI KHÉP LẠI</h2>
+      <div class="gameover-badge" id="death-reason-badge">Lý do: Qua đời vì tuổi già</div>
+      
+      <div class="gameover-summary">
+        <div class="gameover-stat-row"><span class="gameover-stat-lbl">Họ tên:</span><span class="gameover-stat-val" id="gameover-name">A</span></div>
+        <div class="gameover-stat-row"><span class="gameover-stat-lbl">Hưởng thọ:</span><span class="gameover-stat-val" id="gameover-age">80 tuổi</span></div>
+        <div class="gameover-stat-row"><span class="gameover-stat-lbl">Tài sản:</span><span class="gameover-stat-val" id="gameover-cash">0 đ</span></div>
+        <div class="gameover-stat-row"><span class="gameover-stat-lbl">Nghề nghiệp:</span><span class="gameover-stat-val" id="gameover-job">CTO</span></div>
+        <div class="gameover-stat-row"><span class="gameover-stat-lbl">Học vấn:</span><span class="gameover-stat-val" id="gameover-education">Đại học</span></div>
+        <div class="gameover-stat-row"><span class="gameover-stat-lbl">Thành tựu:</span><span class="gameover-stat-val" id="gameover-achievements">Huyền thoại</span></div>
+      </div>
+      <button class="btn-primary" onclick="restartGame()" style="margin: 0 auto; width: 220px;">ĐẦU THAI LẠI</button>
+    </div>
+  </div>
+
+  <!-- ==========================================
+       5. POPUPS & MODALS
+       ========================================== -->
+  <!-- Real Estate & Vehicles market popup -->
+  <div class="popup-overlay" id="popup-realestate">
+    <div class="popup-box glass-panel">
+      <button class="popup-close" onclick="closePopup('popup-realestate')">✕</button>
+      <h3 class="custom-title" style="margin-bottom:15px; text-align:left;">SÀN GIAO DỊCH ĐẤT ĐAI</h3>
+      <div id="realestate-market-list" style="display:flex; flex-direction:column; gap:10px; max-height:350px; overflow-y:auto;"></div>
+    </div>
+  </div>
+
+  <!-- Startup creation -->
+  <div class="popup-overlay" id="popup-startup-creation">
+    <div class="popup-box glass-panel">
+      <button class="popup-close" onclick="closePopup('popup-startup-creation')">✕</button>
+      <h3 class="custom-title" style="margin-bottom:15px; text-align:left;">SÁNG LẬP CÔNG TY CÔNG NGHỆ</h3>
+      <div class="form-group">
+        <label for="startup-name-input">Tên công ty</label>
+        <input type="text" id="startup-name-input" class="form-input" placeholder="Ví dụ: VinaAI, BKSoft...">
+      </div>
+      <div class="form-group">
+        <label for="startup-product-select">Chọn mô hình kinh doanh</label>
+        <select id="startup-product-select" class="form-select">
+          <option value="SaaS B2B">Giải pháp Phần mềm SaaS B2B (Doanh thu ổn định, tăng trưởng chậm)</option>
+          <option value="Mạng xã hội B2C">Mạng xã hội B2C (Người dùng bão bùng, phí server lớn)</option>
+          <option value="Thương mại điện tử">Sàn Thương mại điện tử (Dòng tiền lớn, cần nhiều CSKH)</option>
+          <option value="FinTech AI">Ứng dụng FinTech AI (Định giá tăng vọt, rủi ro pháp lý cao)</option>
+        </select>
+      </div>
+      <div style="font-size:0.8rem;color:var(--color-text-muted);margin-bottom:15px;">
+        Thành lập công ty sẽ khấu trừ 200.000.000 đ từ tài khoản của bạn để làm Quỹ tiền mặt ban đầu của công ty.
+      </div>
+      <button class="btn-primary" onclick="confirmFoundStartup()">XÁC NHẬN THÀNH LẬP</button>
+    </div>
+  </div>
+
+  <!-- Bank Loan Modal -->
+  <div class="popup-overlay" id="popup-loans">
+    <div class="popup-box glass-panel">
+      <button class="popup-close" onclick="closePopup('popup-loans')">✕</button>
+      <h3 class="custom-title" style="margin-bottom:15px; text-align:left;">🏦 HỆ THỐNG VAY VỐN NGÂN HÀNG</h3>
+      <div style="display:flex; flex-direction:column; gap:15px;">
+        <div class="form-group">
+          <label for="loan-type-select">Loại hình vay</label>
+          <select id="loan-type-select" class="form-select" onchange="updateLoanLimits()">
+            <option value="personal">Vay tiêu dùng cá nhân (Tối đa 50% tổng tài sản)</option>
+            <option value="business">Vay kinh doanh doanh nghiệp (Tối đa 30% định giá Startup)</option>
+          </select>
+        </div>
+        <div style="background:rgba(255,255,255,0.02); padding:10px; border-radius:8px; font-size:0.8rem; border:1px solid var(--border-light);">
+          <div>Hạn mức vay khả dụng: <strong style="color:var(--color-happiness);" id="loan-max-limit">0 đ</strong></div>
+          <div style="margin-top:4px;">Lãi suất: <span id="loan-interest-rate">10% / năm</span></div>
+        </div>
+        <div class="form-group">
+          <label for="loan-amount-input">Số tiền cần vay (đ)</label>
+          <input type="number" id="loan-amount-input" class="form-input" value="10000000" min="5000000">
+        </div>
+        <button class="btn-primary" onclick="applyForLoan()">YÊU CẦU DUYỆT VAY VỐN</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tài Xỉu Game -->
+  <div class="popup-overlay" id="popup-taixiu">
+    <div class="popup-box glass-panel" style="max-width: 420px;">
+      <button class="popup-close" onclick="closePopup('popup-taixiu')">✕</button>
+      <h3 class="custom-title" style="margin-bottom:15px; color:#c084fc;">🎲 THỬ VẬN MAY - TÀI XỈU</h3>
+      <div class="taixiu-panel">
+        <div class="taixiu-dices">
+          <div class="dice" id="dice1">1</div>
+          <div class="dice" id="dice2">1</div>
+          <div class="dice" id="dice3">1</div>
+        </div>
+        <div style="text-align:center; font-weight:700; font-size:1.1rem;" id="taixiu-result-text">Hãy chọn cửa cược!</div>
+        
+        <div class="taixiu-choice">
+          <button class="taixiu-choice-btn" id="btn-tx-tai" onclick="selectTaiXiuSide('TÀI')">TÀI (11-17)</button>
+          <button class="taixiu-choice-btn" id="btn-tx-xiu" onclick="selectTaiXiuSide('XỈU')">XỈU (4-10)</button>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:5px;">
+          <label style="font-size:0.8rem; color:var(--color-text-muted);">Số tiền đặt cược (đ):</label>
+          <input type="number" id="taixiu-bet-amount" class="taixiu-input-bet" value="5000000" min="100000">
+          <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:5px; margin-top:5px;">
+            <button class="btn-mini btn-mini-buy" style="padding:6px;" onclick="setTaiXiuBetQuick(1000000)">1 Triệu</button>
+            <button class="btn-mini btn-mini-buy" style="padding:6px;" onclick="setTaiXiuBetQuick(10000000)">10 Triệu</button>
+            <button class="btn-mini btn-mini-buy" style="padding:6px;" onclick="setTaiXiuBetQuick('max')">Tất tay</button>
+          </div>
+        </div>
+        <button class="btn-primary" onclick="rollTaiXiu()" style="background:linear-gradient(135deg, #a855f7, #ec4899); box-shadow:0 0 15px rgba(168,85,247,0.4);">
+          🎲 LẮC XÚC XẮC
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- DEPENDENCY ORDERED SCRIPTS -->
+  <script src="js/audio.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/events.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
