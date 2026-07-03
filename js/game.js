@@ -325,7 +325,12 @@ function startGame(isRandom) {
   char.politicsProgress = 0;
   char.policeProgress = 0;
 
-  document.getElementById('tax-evasion-checkbox').checked = false;
+  let select = document.getElementById('tax-compliance-select');
+  if (select) {
+    select.value = 'full';
+  }
+  state.taxMode = 'full';
+  state.isTaxEvading = false;
 
   // Khởi tạo thông tin Bố & Mẹ theo lộ trình sự nghiệp chính thức
   let dadIdx = Math.floor(Math.random() * 3);
@@ -562,6 +567,14 @@ function startGame(isRandom) {
 
   state.assets.realEstate = [];
   state.assets.vehicles = [];
+  state.assets.luxuryItems = [];
+  state.assets.gold = 0;
+  state.assets.usd = 0;
+  state.assets.eur = 0;
+  state.assets.jpy = 0;
+  state.assets.bonds = [];
+  state.assets.funds = [];
+  char.pets = [];
   state.assets.stocks = {
     VIC: { shares: 0, avgBuyPrice: 0 },
     VCB: { shares: 0, avgBuyPrice: 0 },
@@ -641,18 +654,7 @@ function updateUI() {
     progressCard.style.display = "none";
   }
 
-  // Khóa tính năng theo độ tuổi
-  document.getElementById('act-matchmake').disabled = age < 18;
-  document.getElementById('act-bar').disabled = age < 18;
-  document.getElementById('act-taixiu').disabled = age < 18;
-  document.getElementById('act-vietlott').disabled = age < 18;
-  document.getElementById('act-reunion').disabled = age < 18;
-  document.getElementById('act-travel-intl').disabled = age < 18;
-  
-  document.getElementById('act-travel-domestic').disabled = age < 15;
-  document.getElementById('act-charity').disabled = age < 15;
-  document.getElementById('act-hospital').disabled = false;
-  
+  // Khóa tính năng theo độ tuổi - đã tự động hóa trong ACTIVITIES_DATABASE
   let avatar = "👶";
   if (age >= 60) avatar = char.gender === "Nam" ? "👴" : "👵";
   else if (age >= 22) avatar = char.gender === "Nam" ? "👨" : "👩";
@@ -680,8 +682,13 @@ function updateUI() {
   renderMajorShareholderList();
   renderRealEstateList();
   renderVehiclesList();
+  renderLuxuryList();
   renderFamilyList();
   updateStartupPanel();
+  renderActivitiesPanel();
+  if (state.activeTab === 'skills') renderSkillsTab();
+  if (state.activeTab === 'social') renderSocialMediaPanel();
+  if (state.activeTab === 'achievements') renderAchievementsPanel();
 }
 
 function switchSidebarTab(tabName) {
@@ -692,6 +699,10 @@ function switchSidebarTab(tabName) {
   
   document.getElementById(`tab-btn-${tabName}`).classList.add('active');
   document.getElementById(`tab-${tabName}`).classList.add('active');
+  
+  if (tabName === 'skills') renderSkillsTab();
+  if (tabName === 'social') renderSocialMediaPanel();
+  if (tabName === 'achievements') renderAchievementsPanel();
 }
 
 function addLog(text, type = 'NORMAL') {
@@ -1104,6 +1115,106 @@ function sellVehicle(index) {
 }
 
 /* ==========================================
+   LUXURY ITEMS SYSTEM
+   ========================================== */
+function renderLuxuryList() {
+  let container = document.getElementById('assets-luxury-list');
+  if (!container) return;
+  container.innerHTML = "";
+  
+  if (!state.assets.luxuryItems || state.assets.luxuryItems.length === 0) {
+    container.innerHTML = `<div style="font-size:0.75rem;color:var(--color-text-muted);text-align:center;padding:5px;">Chưa sở hữu vật phẩm xa xỉ nào.</div>`;
+    return;
+  }
+
+  state.assets.luxuryItems.forEach((lux, idx) => {
+    let row = document.createElement('div');
+    row.className = "list-item-row";
+    row.innerHTML = `
+      <div>
+        <div class="list-item-main">💎 ${lux.name}</div>
+        <div class="list-item-sub">Trị giá: ${formatNumber(lux.price)} đ | Uy tín: +${lux.prestigeMod}%</div>
+      </div>
+      <button class="btn-mini btn-mini-sell" onclick="sellLuxuryItem(${idx})">Bán lại</button>
+    `;
+    container.appendChild(row);
+  });
+}
+
+function openLuxuryMarket() {
+  if (!state.character.alive) return;
+  
+  document.getElementById('popup-realestate').classList.add('active');
+  let titleEl = document.querySelector('#popup-realestate h3');
+  if (titleEl) titleEl.textContent = "CỬA HÀNG VẬT PHẨM XA XỈ & ĐỒ HIỆU";
+  
+  let container = document.getElementById('realestate-market-list');
+  container.innerHTML = "";
+
+  LUXURY_ITEMS.forEach(lux => {
+    let card = document.createElement('div');
+    card.style.background = "rgba(255,255,255,0.02)";
+    card.style.padding = "10px";
+    card.style.borderRadius = "8px";
+    card.style.border = "1px solid var(--border-light)";
+    card.style.display = "flex";
+    card.style.justifyContent = "space-between";
+    card.style.alignItems = "center";
+    
+    card.innerHTML = `
+      <div>
+        <div style="font-weight:700; font-size:0.85rem;">💎 ${lux.name}</div>
+        <div style="font-size:0.75rem;color:var(--color-text-muted);">Giá: ${formatNumber(lux.price)} đ | Uy tín: +${lux.prestigeMod}%</div>
+        <div style="font-size:0.7rem;color:var(--color-text-muted);margin-top:2px;">${lux.desc}</div>
+      </div>
+      <button class="btn-mini btn-mini-buy" style="padding:6px 10px;" onclick="buyLuxuryItem('${lux.id}')">Mua đồ</button>
+    `;
+    container.appendChild(card);
+  });
+}
+
+function buyLuxuryItem(id) {
+  let lux = LUXURY_ITEMS.find(x => x.id === id);
+  if (state.character.cash < lux.price) {
+    AudioSynth.playFail();
+    alert("Bạn không đủ tiền mặt để mua vật phẩm này!");
+    return;
+  }
+
+  AudioSynth.playCoin();
+  EffectEngine.triggerCoinRain();
+  state.character.cash -= lux.price;
+  
+  if (!state.assets.luxuryItems) state.assets.luxuryItems = [];
+  state.assets.luxuryItems.push({
+    name: lux.name,
+    price: lux.price,
+    prestigeMod: lux.prestigeMod
+  });
+
+  state.character.stats.prestige = Math.min(100, state.character.stats.prestige + lux.prestigeMod);
+
+  addLog(`Mua thành công vật phẩm xa xỉ ${lux.name}. Uy tín +${lux.prestigeMod}%.`, 'POSITIVE');
+  closePopup('popup-realestate');
+  updateUI();
+}
+
+function sellLuxuryItem(index) {
+  let lux = state.assets.luxuryItems[index];
+  AudioSynth.playCoin();
+  EffectEngine.triggerCoinRain();
+  
+  let payout = Math.round(lux.price * 0.7); // Khấu hao 30% khi bán lại
+  state.character.cash += payout;
+  
+  state.character.stats.prestige = Math.max(5, state.character.stats.prestige - lux.prestigeMod);
+
+  addLog(`Đã bán lại vật phẩm xa xỉ ${lux.name}: +${formatNumber(payout)} đ.`, 'NEGATIVE');
+  state.assets.luxuryItems.splice(index, 1);
+  updateUI();
+}
+
+/* ==========================================
    BANK LOANS
    ========================================== */
 function openLoanModal() {
@@ -1203,19 +1314,61 @@ function applyForLoan() {
   updateUI();
 }
 
-function toggleTaxEvasion() {
+function changeTaxComplianceMode() {
+  let select = document.getElementById('tax-compliance-select');
+  if (!select) return;
   AudioSynth.playClick();
-  state.isTaxEvading = document.getElementById('tax-evasion-checkbox').checked;
-  if (state.isTaxEvading) {
-    state.character.stats.integrity = Math.max(5, state.character.stats.integrity - 20);
+  let mode = select.value;
+  state.taxMode = mode;
+  
+  let char = state.character;
+  if (mode === 'full') {
+    state.isTaxEvading = false;
+    addLog("Bạn chọn đóng thuế đầy đủ để bảo vệ uy tín và liêm chính cá nhân.", 'POSITIVE');
+  } else if (mode === 'evasion') {
+    state.isTaxEvading = true;
+    char.stats.integrity = Math.max(5, char.stats.integrity - 20);
     addLog("Bạn chọn kê khai tài chính gian lận để trốn thuế. Chỉ số Liêm chính giảm mạnh!", 'NEGATIVE');
-    updateUI();
+  } else if (mode === 'laundering') {
+    state.isTaxEvading = true;
+    char.stats.integrity = Math.max(5, char.stats.integrity - 35);
+    char.stats.prestige = Math.max(5, char.stats.prestige - 15);
+    addLog("Bạn lập công ty ma để rửa tiền và né tránh mọi nghĩa vụ thuế pháp lý. Rủi ro pháp luật cực đại!", 'NEGATIVE');
   }
+  updateUI();
 }
 
 /* ==========================================
    STARTUP DASHBOARD 2.0 (MODIFIED FOR MULTIPLE COMPANIES)
    ========================================== */
+const STARTUP_MODELS = {
+  "Công nghệ": ["SaaS", "AI", "App Mobile", "Website", "Game Studio", "Fintech", "EdTech", "HealthTech", "Cyber Security", "Cloud", "Blockchain", "IoT", "ERP", "CRM", "Marketplace", "API Platform"],
+  "Thương mại": ["Siêu thị", "Minimart", "Đại lý", "Phân phối", "Bán buôn", "Bán lẻ", "Import", "Export", "TMĐT", "Livestream"],
+  "Dịch vụ": ["Marketing", "Luật", "Kế toán", "Logistics", "Vận tải", "Bảo vệ", "Dọn vệ sinh", "Spa", "Thẩm mỹ", "Gym", "Khách sạn", "Resort"],
+  "Giáo dục": ["Trung tâm IELTS", "Trung tâm Tin học", "Trường Mầm non", "Trường Quốc tế", "Học online", "Khóa học AI", "Gia sư"],
+  "Y tế": ["Phòng khám", "Bệnh viện tư", "Nhà thuốc", "Xét nghiệm", "Nha khoa", "Thẩm mỹ viện"],
+  "Nông nghiệp": ["Trồng lúa", "Trồng cây ăn quả", "Rau sạch", "Hoa", "Chăn nuôi", "Thủy sản", "Trang trại"],
+  "Công nghiệp": ["Xi măng", "Thép", "Gỗ", "Nội thất", "Điện tử", "Ô tô", "Pin", "Robot"],
+  "Giải trí": ["Studio", "Công ty phim", "Công ty âm nhạc", "Esports", "Agency", "MCN", "Idol", "Quản lý nghệ sĩ"]
+};
+
+function updateStartupModelsDropdown() {
+  let typeSelect = document.getElementById('startup-type-select');
+  let productSelect = document.getElementById('startup-product-select');
+  if (!typeSelect || !productSelect) return;
+  
+  let selectedType = typeSelect.value;
+  let models = STARTUP_MODELS[selectedType] || [];
+  
+  productSelect.innerHTML = "";
+  models.forEach(model => {
+    let opt = document.createElement('option');
+    opt.value = model;
+    opt.textContent = model;
+    productSelect.appendChild(opt);
+  });
+}
+
 function openStartupCreation() {
   let char = state.character;
   if (char.age < 18) {
@@ -1231,10 +1384,11 @@ function openStartupCreation() {
     return;
   }
   if (char.stats.intellect < 70) {
-    alert("Yêu cầu Trí tuệ tối thiểu >70% để mở công ty công nghệ!");
+    alert("Yêu cầu Trí tuệ tối thiểu >70% để mở công ty!");
     return;
   }
   document.getElementById('popup-startup-creation').classList.add('active');
+  updateStartupModelsDropdown();
 }
 
 function confirmFoundStartup() {
@@ -2830,7 +2984,7 @@ function ageUp() {
   let totalAnnualIncome = salaryIncome + rentalIncome;
   let baseTax = Math.round(totalAnnualIncome * 0.15);
   
-  if (state.isTaxEvading) {
+  if (state.taxMode === 'evasion') {
     state.evadedTaxAccumulated += baseTax;
     addLog(`Trốn thuế thành công ${formatNumber(baseTax)} đ trong năm qua.`, 'NEGATIVE');
     
@@ -2848,8 +3002,40 @@ function ageUp() {
         char.stats.integrity = Math.max(5, char.stats.integrity - 35);
         state.evadedTaxAccumulated = 0;
         state.isTaxEvading = false;
-        document.getElementById('tax-evasion-checkbox').checked = false;
+        state.taxMode = 'full';
+        let select = document.getElementById('tax-compliance-select');
+        if (select) select.value = 'full';
         addLog(`Đóng phạt trốn thuế nộp ngân sách nhà nước: -${formatNumber(fine)} đ.`, 'NEGATIVE');
+      }
+    }
+  } else if (state.taxMode === 'laundering') {
+    state.evadedTaxAccumulated += baseTax;
+    addLog(`Rửa tiền trốn thuế thành công ${formatNumber(baseTax)} đ trong năm qua.`, 'NEGATIVE');
+    
+    let auditChance = (100 - char.stats.integrity) / 100;
+    if (Math.random() < Math.max(0.20, auditChance)) {
+      let fine = state.evadedTaxAccumulated * 5;
+      alert(`ĐƯỜNG DÂY RỬA TIỀN QUA CÔNG TY MA BỊ TRIỆT PHÁ!\nCông an Kinh tế khởi tố hình sự tội rửa tiền và trốn thuế cực kỳ nghiêm trọng. Số tiền phạt gấp 5 lần trốn tránh: ${formatNumber(fine)} đ.`);
+      
+      if (char.cash < fine) {
+        char.cash = 0;
+        triggerArrest("Bị khởi tố hình sự tội trốn thuế và rửa tiền quy mô lớn, không có khả năng nộp phạt khắc phục hậu quả.");
+        return;
+      } else {
+        char.cash -= fine;
+        char.stats.integrity = Math.max(5, char.stats.integrity - 50);
+        char.stats.prestige = Math.max(5, char.stats.prestige - 40);
+        state.evadedTaxAccumulated = 0;
+        state.isTaxEvading = false;
+        state.taxMode = 'full';
+        let select = document.getElementById('tax-compliance-select');
+        if (select) select.value = 'full';
+        addLog(`Đóng phạt hình sự tội rửa tiền: -${formatNumber(fine)} đ.`, 'NEGATIVE');
+        
+        if (Math.random() < 0.5) {
+          triggerArrest("Bị kết án tù giam vì tội rửa tiền và trốn thuế đặc biệt nghiêm trọng.");
+          return;
+        }
       }
     }
   } else {
@@ -2857,6 +3043,9 @@ function ageUp() {
     if (baseTax > 0) {
       addLog(`Tự động đóng thuế thu nhập cá nhân định kỳ hàng năm: -${formatNumber(baseTax)} đ.`);
     }
+    // Đóng thuế đầy đủ nhận +10% Uy tín, +10% Liêm chính hàng năm.
+    char.stats.integrity = Math.min(100, char.stats.integrity + 10);
+    char.stats.prestige = Math.min(100, char.stats.prestige + 10);
   }
 
   // 10. Trả nợ ngân hàng
@@ -3033,6 +3222,1211 @@ function rollTaiXiu() {
     }
     updateUI();
   }, 700);
+}
+/* ==========================================
+   DYNAMIC ACTIVITIES & ACCORDION SYSTEM
+   ========================================== */
+const ACTIVITIES_DATABASE = {
+  vehicles: {
+    title: "🚗 Phương tiện & Gara",
+    color: "#34d399",
+    items: [
+      {
+        name: "Rửa xe bọt tuyết",
+        cost: 100000,
+        minAge: 16,
+        req: () => state.assets.vehicles.length > 0,
+        reqDesc: "Cần sở hữu xe",
+        effect: () => {
+          state.character.stats.appearance = Math.min(100, state.character.stats.appearance + 2);
+          state.character.stats.prestige = Math.min(100, state.character.stats.prestige + 1);
+          return "Bạn mang chiếc xe đi rửa bọt tuyết sạch bóng loáng như mới.";
+        }
+      },
+      {
+        name: "Đổ xăng / Sạc điện đầy bình",
+        cost: 300000,
+        minAge: 16,
+        req: () => state.assets.vehicles.length > 0,
+        reqDesc: "Cần sở hữu xe",
+        effect: () => {
+          state.character.stats.happiness = Math.min(100, state.character.stats.happiness + 2);
+          return "Nạp đầy năng lượng cho chiếc xe cưng sẵn sàng vi vu mọi cung đường.";
+        }
+      },
+      {
+        name: "Thay nhớt & Bảo dưỡng động cơ",
+        cost: 1200000,
+        minAge: 16,
+        req: () => state.assets.vehicles.length > 0,
+        reqDesc: "Cần sở hữu xe",
+        effect: () => {
+          state.character.stats.health = Math.min(100, state.character.stats.health + 1);
+          state.character.stats.happiness = Math.min(100, state.character.stats.happiness + 3);
+          return "Động cơ xe êm ái hơn hẳn sau khi được thay nhớt và bảo dưỡng định kỳ.";
+        }
+      },
+      {
+        name: "Đăng kiểm định kỳ phương tiện",
+        cost: 2000000,
+        minAge: 18,
+        req: () => state.assets.vehicles.length > 0,
+        reqDesc: "Cần sở hữu xe",
+        effect: () => {
+          state.character.stats.integrity = Math.min(100, state.character.stats.integrity + 5);
+          return "Hoàn tất thủ tục đăng kiểm xe đúng pháp luật, an tâm lưu hành trên đường.";
+        }
+      },
+      {
+        name: "Mua bảo hiểm bắt buộc & tự nguyện",
+        cost: 4500000,
+        minAge: 18,
+        req: () => state.assets.vehicles.length > 0,
+        reqDesc: "Cần sở hữu xe",
+        effect: () => {
+          state.character.stats.happiness = Math.min(100, state.character.stats.happiness + 5);
+          return "Mua gói bảo hiểm xe toàn diện, hạn chế rủi ro đền bù khi xảy ra va chạm.";
+        }
+      },
+      {
+        name: "Độ Bodykit thể thao hầm hố",
+        cost: 45000000,
+        minAge: 18,
+        req: () => state.assets.vehicles.length > 0,
+        reqDesc: "Cần sở hữu xe",
+        effect: () => {
+          state.character.stats.appearance = Math.min(100, state.character.stats.appearance + 12);
+          state.character.stats.prestige = Math.min(100, state.character.stats.prestige + 8);
+          return "Lên đời bộ Bodykit cực ngầu, thu hút mọi ánh nhìn khi xuống phố.";
+        }
+      },
+      {
+        name: "Dán phim cách nhiệt & PPF chống xước",
+        cost: 25000000,
+        minAge: 18,
+        req: () => state.assets.vehicles.length > 0,
+        reqDesc: "Cần sở hữu xe",
+        effect: () => {
+          state.character.stats.appearance = Math.min(100, state.character.stats.appearance + 8);
+          return "Dán lớp PPF bảo vệ sơn xe bóng bẩy, tránh trầy xước từ đá dăm lề đường.";
+        }
+      },
+      {
+        name: "Đổi mâm đúc & Thay lốp thể thao VIP",
+        cost: 35000000,
+        minAge: 18,
+        req: () => state.assets.vehicles.length > 0,
+        reqDesc: "Cần sở hữu xe",
+        effect: () => {
+          state.character.stats.appearance = Math.min(100, state.character.stats.appearance + 10);
+          state.character.stats.prestige = Math.min(100, state.character.stats.prestige + 4);
+          return "Thay thế bộ mâm đúc hợp kim siêu nhẹ và lốp hiệu năng cao đi cực bám đường.";
+        }
+      },
+      {
+        name: "Sơn đổi màu xe cá tính độc lạ",
+        cost: 18000000,
+        minAge: 18,
+        req: () => state.assets.vehicles.length > 0,
+        reqDesc: "Cần sở hữu xe",
+        effect: () => {
+          state.character.stats.appearance = Math.min(100, state.character.stats.appearance + 6);
+          return "Khoác lên chiếc xe màu áo mới nổi bật và cá tính.";
+        }
+      },
+      {
+        name: "Thuê tài xế riêng chuyên nghiệp",
+        cost: 15000000,
+        minAge: 18,
+        req: () => state.assets.vehicles.length > 0,
+        reqDesc: "Cần sở hữu xe",
+        effect: () => {
+          state.character.stats.prestige = Math.min(100, state.character.stats.prestige + 15);
+          state.character.stats.happiness = Math.min(100, state.character.stats.happiness + 8);
+          return "Thuê tài xế riêng lái xe, bạn chỉ việc ngồi ghế sau xử lý công việc chuẩn phong cách chủ tịch.";
+        }
+      }
+    ]
+  },
+  investments: {
+    title: "💰 Đầu tư & Tài sản",
+    color: "#f59e0b",
+    items: [
+      {
+        name: "Mua 1 lượng Vàng SJC",
+        cost: () => state.nationalStats.goldPrice,
+        costLabel: () => `${formatNumber(state.nationalStats.goldPrice)} đ`,
+        minAge: 18,
+        req: () => true,
+        effect: () => {
+          state.assets.gold = (state.assets.gold || 0) + 1;
+          state.character.stats.prestige = Math.min(100, state.character.stats.prestige + 1);
+          return "Mua thành công 1 lượng vàng SJC tích trữ tài sản an toàn.";
+        }
+      },
+      {
+        name: "Bán 1 lượng Vàng SJC",
+        cost: 0,
+        costLabel: () => `Nhận +${formatNumber(Math.round(state.nationalStats.goldPrice * 0.98))} đ`,
+        minAge: 18,
+        req: () => (state.assets.gold || 0) >= 1,
+        reqDesc: "Cần có Vàng",
+        effect: () => {
+          state.assets.gold -= 1;
+          let revenue = Math.round(state.nationalStats.goldPrice * 0.98);
+          state.character.cash += revenue;
+          return `Đã bán 1 lượng vàng SJC thu về ${formatNumber(revenue)} đ tiền mặt.`;
+        }
+      },
+      {
+        name: "Mua ngoại tệ 1.000 USD",
+        cost: () => state.nationalStats.usdPrice * 1000,
+        costLabel: () => `${formatNumber(state.nationalStats.usdPrice * 1000)} đ`,
+        minAge: 18,
+        req: () => true,
+        effect: () => {
+          state.assets.usd = (state.assets.usd || 0) + 1000;
+          return "Đã quy đổi tiền mặt sang $1.000 USD cất trữ tủ sắt gia đình.";
+        }
+      },
+      {
+        name: "Bán ngoại tệ 1.000 USD",
+        cost: 0,
+        costLabel: () => `Nhận +${formatNumber(Math.round(state.nationalStats.usdPrice * 990))} đ`,
+        minAge: 18,
+        req: () => (state.assets.usd || 0) >= 1000,
+        reqDesc: "Cần có $1000",
+        effect: () => {
+          state.assets.usd -= 1000;
+          let revenue = Math.round(state.nationalStats.usdPrice * 990);
+          state.character.cash += revenue;
+          return `Đã quy đổi $1.000 USD thu hồi ${formatNumber(revenue)} đ tiền mặt.`;
+        }
+      },
+      {
+        name: "Mua Trái phiếu Chính phủ Việt Nam",
+        cost: 20000000,
+        minAge: 18,
+        req: () => true,
+        effect: () => {
+          state.assets.bonds = state.assets.bonds || [];
+          state.assets.bonds.push({ id: Date.now(), type: 'Chính phủ', principal: 20000000, rate: 0.065, yearsLeft: 3 });
+          state.character.stats.integrity = Math.min(100, state.character.stats.integrity + 4);
+          return "Đầu tư 20 triệu đồng vào Trái phiếu Chính phủ kiến thiết đất nước, lãi suất 6.5%/năm.";
+        }
+      },
+      {
+        name: "Mua Chứng chỉ Quỹ mở / ETF VN30",
+        cost: 15000000,
+        minAge: 18,
+        req: () => true,
+        effect: () => {
+          state.assets.funds = state.assets.funds || [];
+          state.assets.funds.push({ id: Date.now(), principal: 15000000, buyIndex: state.nationalStats.vnIndex });
+          return "Gửi 15 triệu đồng vào Quỹ mở ETF VN30 bám đuổi biến động chỉ số chứng khoán HoSE.";
+        }
+      }
+    ]
+  },
+  social: {
+    title: "📱 Mạng xã hội",
+    color: "#60a5fa",
+    items: [
+      {
+        name: "Đăng ảnh đi chơi check-in sang chảnh",
+        cost: 0,
+        minAge: 12,
+        req: () => true,
+        effect: () => {
+          let gained = 50 + Math.floor(Math.random() * 450);
+          state.character.socialMedia.facebook.followers += gained;
+          state.character.stats.appearance = Math.min(100, state.character.stats.appearance + 1);
+          return `Bạn đăng chùm ảnh đi chơi, nhận về cơn mưa tim và +${gained} người theo dõi mới!`;
+        }
+      },
+      {
+        name: "Đăng video múa quạt / bắt trend ngắn",
+        cost: 0,
+        minAge: 12,
+        req: () => true,
+        effect: () => {
+          let gained = 150 + Math.floor(Math.random() * 850);
+          state.character.socialMedia.tiktok.followers += gained;
+          state.character.stats.happiness = Math.min(100, state.character.stats.happiness + 2);
+          return `Video ngắn bắt trend lên xu hướng, thu hoạch +${gained} người theo dõi trên TikTok!`;
+        }
+      },
+      {
+        name: "Livestream trò chuyện giải đáp tâm sự",
+        cost: 0,
+        minAge: 14,
+        req: () => true,
+        effect: () => {
+          let gained = 500 + Math.floor(Math.random() * 2500);
+          state.character.socialMedia.facebook.followers += gained;
+          state.character.stats.prestige = Math.min(100, state.character.stats.prestige + 2);
+          state.character.stats.health = Math.max(5, state.character.stats.health - 3);
+          return `Livestream cật lực 2 giờ nói liên tục, thu hút đông đảo người xem và +${gained} followers.`;
+        }
+      },
+      {
+        name: "Mở đợt Giveaway tặng quà tri ân",
+        cost: 6000000,
+        minAge: 14,
+        req: () => true,
+        effect: () => {
+          let gained = 5000 + Math.floor(Math.random() * 15000);
+          for (let platform in state.character.socialMedia) {
+            state.character.socialMedia[platform].followers += Math.round(gained / 4);
+          }
+          state.character.stats.prestige = Math.min(100, state.character.stats.prestige + 6);
+          return `Chi 6 Triệu VNĐ làm mini-game tặng quà thu hút bão share và +${gained} followers khắp các nền tảng.`;
+        }
+      },
+      {
+        name: "Chạy chiến dịch quảng cáo trang cá nhân",
+        cost: 12000000,
+        minAge: 16,
+        req: () => true,
+        effect: () => {
+          let gained = 15000 + Math.floor(Math.random() * 35000);
+          for (let platform in state.character.socialMedia) {
+            state.character.socialMedia[platform].followers += Math.round(gained / 4);
+          }
+          state.character.stats.prestige = Math.min(100, state.character.stats.prestige + 8);
+          return `Setup chiến dịch chạy quảng cáo Facebook/Tiktok ads, tiếp cận hàng vạn người và +${gained} followers.`;
+        }
+      },
+      {
+        name: "Mua tích xanh xác minh tài khoản VIP",
+        cost: 20000000,
+        minAge: 18,
+        req: () => true,
+        effect: () => {
+          for (let platform in state.character.socialMedia) {
+            state.character.socialMedia[platform].followers += 80000;
+          }
+          state.character.stats.prestige = Math.min(100, state.character.stats.prestige + 15);
+          return "Đăng ký gói tích xanh chính chủ Meta/TikTok VIP. Uy tín tăng vọt, nhận tích xanh quyền lực bên cạnh họ tên.";
+        }
+      }
+    ]
+  },
+  health: {
+    title: "🏥 Sức khỏe & Thẩm mỹ",
+    color: "#ec4899",
+    items: [
+      {
+        name: "Khám sức khỏe tổng quát định kỳ",
+        cost: 3000000,
+        minAge: 1,
+        req: () => true,
+        effect: () => {
+          state.character.stats.health = Math.min(100, state.character.stats.health + 15);
+          return "Đi bệnh viện khám tổng quát, bác sĩ tư vấn chế độ dinh dưỡng sinh hoạt khoa học lý tưởng.";
+        }
+      },
+      {
+        name: "Tiêm vaccine phòng dịch bệnh",
+        cost: 1500000,
+        minAge: 1,
+        req: () => true,
+        effect: () => {
+          state.character.stats.health = Math.min(100, state.character.stats.health + 8);
+          return "Tiêm đầy đủ mũi vaccine phòng bệnh truyền nhiễm, gia tăng đề kháng đáng kể.";
+        }
+      },
+      {
+        name: "Mua Vitamin & Thực phẩm chức năng bổ sung",
+        cost: 800000,
+        minAge: 10,
+        req: () => true,
+        effect: () => {
+          state.character.stats.health = Math.min(100, state.character.stats.health + 5);
+          return "Bổ sung viên uống tổng hợp Vitamin C, Omega-3 và kẽm tăng sức bền cơ thể.";
+        }
+      },
+      {
+        name: "Cắt tóc & Chăm sóc da chuyên sâu",
+        cost: 600000,
+        minAge: 10,
+        req: () => true,
+        effect: () => {
+          state.character.stats.appearance = Math.min(100, state.character.stats.appearance + 6);
+          state.character.stats.happiness = Math.min(100, state.character.stats.happiness + 4);
+          return "Thay đổi kiểu tóc sành điệu hợp mốt và chăm sóc da mặt sáng mịn tự tin.";
+        }
+      },
+      {
+        name: "Niềng răng thẩm mỹ chuyên nghiệp",
+        cost: 35000000,
+        minAge: 12,
+        req: () => true,
+        effect: () => {
+          state.character.stats.appearance = Math.min(100, state.character.stats.appearance + 20);
+          state.character.stats.health = Math.max(5, state.character.stats.health - 6);
+          return "Trải qua 2 năm siết niềng răng ê buốt khó ăn uống, đổi lại là nụ cười rạng ngời cực phẩm.";
+        }
+      },
+      {
+        name: "Đăng ký tập Gym & Yoga với PT riêng",
+        cost: 12000000,
+        minAge: 15,
+        req: () => true,
+        effect: () => {
+          state.character.stats.health = Math.min(100, state.character.stats.health + 12);
+          state.character.stats.appearance = Math.min(100, state.character.stats.appearance + 8);
+          return "Mua thẻ tập gym/yoga trọn gói có PT riêng chỉnh sửa form dáng, cơ bắp săn chắc rõ rệt.";
+        }
+      }
+    ]
+  },
+  shopping: {
+    title: "🛍 Mua sắm đồ hiệu",
+    color: "#f43f5e",
+    items: [
+      {
+        name: "Mua điện thoại iPhone Pro Max mới nhất",
+        cost: 38000000,
+        minAge: 12,
+        req: () => true,
+        effect: () => {
+          state.character.stats.happiness = Math.min(100, state.character.stats.happiness + 15);
+          state.character.stats.appearance = Math.min(100, state.character.stats.appearance + 3);
+          return "Đập hộp siêu phẩm iPhone phiên bản cao cấp nhất khẳng định độ chịu chơi.";
+        }
+      },
+      {
+        name: "Mua Laptop thiết kế văn phòng siêu mỏng",
+        cost: 26000000,
+        minAge: 12,
+        req: () => true,
+        effect: () => {
+          state.character.stats.intellect = Math.min(100, state.character.stats.intellect + 8);
+          state.character.stats.happiness = Math.min(100, state.character.stats.happiness + 5);
+          return "Tậu máy tính xách tay thế hệ mới phục vụ đắc lực cho công việc và học tập.";
+        }
+      },
+      {
+        name: "Sắm dàn PC Gaming tản nhiệt nước khủng",
+        cost: 55000000,
+        minAge: 14,
+        req: () => true,
+        effect: () => {
+          state.character.stats.happiness = Math.min(100, state.character.stats.happiness + 25);
+          return "Dựng cỗ máy chiến game hầm hố tản nhiệt nước mát mẻ, cân mọi tựa game cấu hình nặng.";
+        }
+      },
+      {
+        name: "Mua kính mát thời trang & nước hoa cao cấp",
+        cost: 6000000,
+        minAge: 16,
+        req: () => true,
+        effect: () => {
+          state.character.stats.appearance = Math.min(100, state.character.stats.appearance + 10);
+          return "Bộ đôi kính Gentle Monster và nước hoa Chanel lưu giữ hương thơm lịch lãm cuốn hút.";
+        }
+      },
+      {
+        name: "May đo bộ vest suit đại gia đẳng cấp",
+        cost: 16000000,
+        minAge: 18,
+        req: () => true,
+        effect: () => {
+          state.character.stats.prestige = Math.min(100, state.character.stats.prestige + 12);
+          state.character.stats.appearance = Math.min(100, state.character.stats.appearance + 8);
+          return "Bộ vest suit đặt may thủ công tinh xảo, chỉnh chu tuyệt đối cho các hội nghị làm ăn VIP.";
+        }
+      }
+    ]
+  },
+  banking: {
+    title: "🏦 Ngân hàng & Tín dụng",
+    color: "#3b82f6",
+    items: [
+      {
+        name: "Đăng ký mở thẻ tín dụng Visa Bạch kim",
+        cost: 0,
+        minAge: 18,
+        req: () => state.character.stats.prestige > 50,
+        reqDesc: "Uy tín phải >50%",
+        effect: () => {
+          state.character.bankAccounts.creditLimit = 150000000;
+          state.character.bankAccounts.cardType = 'Visa Platinum';
+          return "Mở thẻ tín dụng Visa Platinum thành công với hạn mức 150 Triệu VNĐ chi tiêu trước trả sau.";
+        }
+      },
+      {
+        name: "Thanh toán nợ tín dụng hoàn toàn",
+        cost: () => state.character.bankAccounts.creditBalance || 0,
+        costLabel: () => `${formatNumber(state.character.bankAccounts.creditBalance || 0)} đ`,
+        minAge: 18,
+        req: () => (state.character.bankAccounts.creditBalance || 0) > 0,
+        reqDesc: "Cần có nợ thẻ",
+        effect: () => {
+          state.character.stats.integrity = Math.min(100, state.character.stats.integrity + 8);
+          state.character.bankAccounts.creditBalance = 0;
+          return "Thanh toán dứt điểm dư nợ thẻ tín dụng, duy trì lịch sử tín dụng sạch đẹp.";
+        }
+      },
+      {
+        name: "Gửi tiết kiệm có kỳ hạn ngân hàng",
+        cost: 50000000,
+        minAge: 18,
+        req: () => true,
+        effect: () => {
+          let bankName = "Vietcombank";
+          let rate = 0.055;
+          state.character.bankAccounts.savings = state.character.bankAccounts.savings || [];
+          state.character.bankAccounts.savings.push({ bank: bankName, amount: 50000000, rate: rate, monthsLeft: 12 });
+          return "Trích 50 Triệu VNĐ lập sổ tiết kiệm kỳ hạn 1 năm hưởng lãi suất 5.5%/năm tại ngân hàng.";
+        }
+      }
+    ]
+  },
+  business: {
+    title: "💼 Doanh nghiệp & Quản lý",
+    color: "#8b5cf6",
+    items: [
+      {
+        name: "Tuyển dụng thêm lập trình viên giỏi",
+        cost: 30000000,
+        minAge: 18,
+        req: () => state.character.companies.length > 0,
+        reqDesc: "Cần sở hữu công ty",
+        effect: () => {
+          state.character.companies.forEach(co => {
+            co.developers++;
+            co.quality = Math.min(100, co.quality + 5);
+            co.valuation = Math.round(co.valuation + 60000000);
+          });
+          return "Bổ sung nguồn lực lập trình viên đẩy nhanh tiến độ hoàn thiện sản phẩm công nghệ.";
+        }
+      },
+      {
+        name: "Đẩy mạnh chiến dịch Marketing toàn quốc",
+        cost: 50000000,
+        minAge: 18,
+        req: () => state.character.companies.length > 0,
+        reqDesc: "Cần sở hữu công ty",
+        effect: () => {
+          state.character.companies.forEach(co => {
+            co.users += 450000;
+            co.valuation = Math.round(co.valuation + 100000000);
+          });
+          return "Phủ sóng quảng cáo sản phẩm rộng rãi thu hút thêm hơn 450k người dùng mới.";
+        }
+      },
+      {
+        name: "Bơm thêm tiền mặt cá nhân làm vốn lưu động",
+        cost: 100000000,
+        minAge: 18,
+        req: () => state.character.companies.length > 0,
+        reqDesc: "Cần sở hữu công ty",
+        effect: () => {
+          state.character.companies.forEach(co => {
+            co.cashReserve += 100000000;
+            co.valuation = Math.round(co.valuation + 100000000);
+          });
+          return "Bơm 100 Triệu VNĐ tiền túi gia cố thêm dòng tiền mặt cho quỹ hoạt động của công ty.";
+        }
+      }
+    ]
+  },
+  travel: {
+    title: "✈ Du lịch & Khám phá",
+    color: "#06b6d4",
+    items: [
+      {
+        name: "Đi phượt Sa Pa / Đà Lạt cùng nhóm bạn",
+        cost: 6000000,
+        minAge: 14,
+        req: () => true,
+        effect: () => {
+          state.character.stats.happiness = Math.min(100, state.character.stats.happiness + 12);
+          state.character.stats.health = Math.min(100, state.character.stats.health + 5);
+          return "Hành trình phượt ngắm mây luồn Sa Pa đem lại cảm giác tự do giải stress tuyệt hảo.";
+        }
+      },
+      {
+        name: "Nghỉ dưỡng resort 5 sao Nha Trang / Phú Quốc",
+        cost: 25000000,
+        minAge: 16,
+        req: () => true,
+        effect: () => {
+          state.character.stats.happiness = Math.min(100, state.character.stats.happiness + 22);
+          state.character.stats.health = Math.min(100, state.character.stats.health + 10);
+          state.character.stats.prestige = Math.min(100, state.character.stats.prestige + 3);
+          return "Nghỉ dưỡng bãi biển biệt lập, tận hưởng dịch vụ VIP xua tan hoàn toàn mệt mỏi.";
+        }
+      },
+      {
+        name: "Chuyến du lịch quốc tế VIP Châu Âu (Pháp, Ý)",
+        cost: 120000000,
+        minAge: 18,
+        req: () => true,
+        effect: () => {
+          state.character.stats.happiness = Math.min(100, state.character.stats.happiness + 38);
+          state.character.stats.prestige = Math.min(100, state.character.stats.prestige + 15);
+          state.character.stats.health = Math.min(100, state.character.stats.health + 8);
+          return "Mở rộng tầm mắt check-in tháp Eiffel Pháp, đấu trường La Mã Ý cực kỳ sang chảnh.";
+        }
+      }
+    ]
+  },
+  pets: {
+    title: "🐶 Thú cưng gia đình",
+    color: "#eab308",
+    items: [
+      {
+        name: "Nhận nuôi chú Cún Golden đáng yêu",
+        cost: 15000000,
+        minAge: 10,
+        req: () => true,
+        effect: () => {
+          state.character.pets = state.character.pets || [];
+          state.character.pets.push({ name: "Cún Golden", type: "Chó", age: 0, health: 100 });
+          state.character.stats.happiness = Math.min(100, state.character.stats.happiness + 15);
+          return "Đón chú cún Golden lông vàng ngoan ngoãn, quấn quýt chủ về bầu bạn.";
+        }
+      },
+      {
+        name: "Mua thức ăn hạt cao cấp & đồ chơi thú cưng",
+        cost: 2500000,
+        minAge: 10,
+        req: () => state.character.pets && state.character.pets.length > 0,
+        reqDesc: "Cần nuôi thú cưng",
+        effect: () => {
+          state.character.pets.forEach(p => p.health = Math.min(100, p.health + 20));
+          state.character.stats.happiness = Math.min(100, state.character.stats.happiness + 5);
+          return "Sắm đầy đủ nhà cây, xương gặm và hạt dinh dưỡng bồi bổ thú cưng mập mạp.";
+        }
+      },
+      {
+        name: "Đưa thú cưng đi tiêm phòng & Spa Spa",
+        cost: 3500000,
+        minAge: 12,
+        req: () => state.character.pets && state.character.pets.length > 0,
+        reqDesc: "Cần nuôi thú cưng",
+        effect: () => {
+          state.character.pets.forEach(p => p.health = 100);
+          state.character.stats.happiness = Math.min(100, state.character.stats.happiness + 8);
+          return "Tiêm phòng dại và cắt tỉa lông tạo hình cún mèo sạch đẹp thơm tho cực đáng yêu.";
+        }
+      }
+    ]
+  },
+  entertainment: {
+    title: "🎮 Giải trí & Thể thao",
+    color: "#a855f7",
+    items: [
+      {
+        name: "Đăng ký gói xem phim Netflix Premium",
+        cost: 2500000,
+        minAge: 12,
+        req: () => true,
+        effect: () => {
+          state.character.stats.happiness = Math.min(100, state.character.stats.happiness + 8);
+          return "Kích hoạt tài khoản Netflix 4K cày phim truyền hình bom tấn mỗi cuối tuần.";
+        }
+      },
+      {
+        name: "Đọc sách tinh hoa phát triển tư duy",
+        cost: 300000,
+        minAge: 8,
+        req: () => true,
+        effect: () => {
+          state.character.stats.intellect = Math.min(100, state.character.stats.intellect + 8);
+          state.character.stats.happiness = Math.max(5, state.character.stats.happiness - 2);
+          return "Nghiền ngẫm những trang sách tinh hoa kinh tế học nâng cao tư duy nhạy bén.";
+        }
+      },
+      {
+        name: "Giao lưu bi-a Billiards cùng hội bạn bè",
+        cost: 400000,
+        minAge: 14,
+        req: () => true,
+        effect: () => {
+          state.character.stats.relationships = Math.min(100, state.character.stats.relationships + 8);
+          state.character.stats.happiness = Math.min(100, state.character.stats.happiness + 6);
+          return "Những cơ đánh bi-a kịch tính sảng khoái giao lưu vui vẻ cùng đám bạn.";
+        }
+      },
+      {
+        name: "Trải nghiệm tập chơi Pickleball trào lưu",
+        cost: 2000000,
+        minAge: 14,
+        req: () => true,
+        effect: () => {
+          state.character.stats.health = Math.min(100, state.character.stats.health + 10);
+          state.character.stats.appearance = Math.min(100, state.character.stats.appearance + 5);
+          state.character.stats.happiness = Math.min(100, state.character.stats.happiness + 6);
+          return "Lên sân tập Pickleball bắt trend cực hot, rèn luyện sức bền dẻo dai linh hoạt.";
+        }
+      },
+      {
+        name: "Chơi Golf quý tộc cùng đối tác VIP",
+        cost: 15000000,
+        minAge: 18,
+        req: () => true,
+        effect: () => {
+          state.character.stats.prestige = Math.min(100, state.character.stats.prestige + 15);
+          state.character.stats.relationships = Math.min(100, state.character.stats.relationships + 10);
+          return "Ra sân golf 18 hố sang trọng giao du kết nối, nâng tầm ảnh hưởng trong giới làm ăn.";
+        }
+      }
+    ]
+  },
+  admin: {
+    title: "📜 Thủ tục hành chính",
+    color: "#f43f5e",
+    items: [
+      {
+        name: "Làm Căn cước công dân (CCCD) gắn chip mới",
+        cost: 100000,
+        minAge: 14,
+        req: () => true,
+        effect: () => {
+          state.character.stats.integrity = Math.min(100, state.character.stats.integrity + 5);
+          return "Lên công an quận hoàn thành lăn tay, chụp ảnh làm thẻ căn cước gắn chip đúng quy chuẩn.";
+        }
+      },
+      {
+        name: "Mở Hộ chiếu (Passport) phổ thông quốc tế",
+        cost: 200000,
+        minAge: 14,
+        req: () => true,
+        effect: () => {
+          if (!state.character.certs.includes('passport')) {
+            state.character.certs.push('passport');
+          }
+          return "Đăng ký cấp hộ chiếu online thành công, sẵn sàng cho những chuyến bay ra thế giới.";
+        }
+      },
+      {
+        name: "Đăng ký thành lập Doanh nghiệp tư nhân mới",
+        cost: 10000000,
+        minAge: 18,
+        req: () => true,
+        effect: () => {
+          state.character.stats.prestige = Math.min(100, state.character.stats.prestige + 10);
+          return "Nhận giấy phép kinh doanh sở kế hoạch cấp, sẵn sàng vận hành mô hình startup lớn.";
+        }
+      }
+    ]
+  },
+  family_relations: {
+    title: "👪 Hoạt động Gia đình",
+    color: "#10b981",
+    items: [
+      {
+        name: "Gọi điện thoại hỏi thăm sức khỏe bố mẹ",
+        cost: 0,
+        minAge: 8,
+        req: () => (state.family.father && state.family.father.alive) || (state.family.mother && state.family.mother.alive),
+        reqDesc: "Bố mẹ cần còn sống",
+        effect: () => {
+          if (state.family.father && state.family.father.alive) state.family.father.relation = Math.min(100, state.family.father.relation + 12);
+          if (state.family.mother && state.family.mother.alive) state.family.mother.relation = Math.min(100, state.family.mother.relation + 12);
+          return "Cuộc gọi hỏi thăm chân thành thắt chặt sợi dây tình thân ấm áp.";
+        }
+      },
+      {
+        name: "Chuẩn bị quà Tết ý nghĩa biếu bố mẹ",
+        cost: 5000000,
+        minAge: 14,
+        req: () => (state.family.father && state.family.father.alive) || (state.family.mother && state.family.mother.alive),
+        reqDesc: "Bố mẹ cần còn sống",
+        effect: () => {
+          if (state.family.father && state.family.father.alive) state.family.father.relation = Math.min(100, state.family.father.relation + 20);
+          if (state.family.mother && state.family.mother.alive) state.family.mother.relation = Math.min(100, state.family.mother.relation + 20);
+          state.character.stats.happiness = Math.min(100, state.character.stats.happiness + 8);
+          return "Món quà Tết gói ghém tấm lòng hiếu thảo khiến bố mẹ cười tít mắt vui vẻ.";
+        }
+      },
+      {
+        name: "Tổ chức tiệc sinh nhật sum vầy gia đình",
+        cost: 15000000,
+        minAge: 14,
+        req: () => true,
+        effect: () => {
+          state.character.stats.happiness = Math.min(100, state.character.stats.happiness + 15);
+          if (state.family.father && state.family.father.alive) state.family.father.relation = Math.min(100, state.family.father.relation + 10);
+          if (state.family.mother && state.family.mother.alive) state.family.mother.relation = Math.min(100, state.family.mother.relation + 10);
+          if (state.family.spouse && state.family.spouse.alive) state.family.spouse.relation = Math.min(100, state.family.spouse.relation + 10);
+          return "Mọi người cùng thổi nến ăn bánh kem vui vẻ, ghi giữ kỷ niệm ấm cúng.";
+        }
+      }
+    ]
+  },
+  dating_relations: {
+    title: "❤️ Tình cảm & Hẹn hò",
+    color: "#f43f5e",
+    items: [
+      {
+        name: "Nhắn tin chúc buổi sáng ngọt ngào mỗi ngày",
+        cost: 0,
+        minAge: 16,
+        req: () => state.family.spouse !== null,
+        reqDesc: "Cần kết hôn/có người yêu",
+        effect: () => {
+          if (state.family.spouse) state.family.spouse.relation = Math.min(100, state.family.spouse.relation + 8);
+          return "Hành động quan tâm nhỏ bé thắp lửa tình cảm lãng mạn mặn nồng.";
+        }
+      },
+      {
+        name: "Đưa người thương đi ăn tối lãng mạn",
+        cost: 3000000,
+        minAge: 18,
+        req: () => state.family.spouse !== null,
+        reqDesc: "Cần kết hôn/có người yêu",
+        effect: () => {
+          if (state.family.spouse) state.family.spouse.relation = Math.min(100, state.family.spouse.relation + 18);
+          state.character.stats.happiness = Math.min(100, state.character.stats.happiness + 5);
+          return "Buổi tối lung linh nến hoa tại nhà hàng Âu lãng mạn nâng tầm tình cảm đôi lứa.";
+        }
+      },
+      {
+        name: "Tặng hoa hồng & quà dịp kỷ niệm đặc biệt",
+        cost: 5000000,
+        minAge: 18,
+        req: () => state.family.spouse !== null,
+        reqDesc: "Cần kết hôn/có người yêu",
+        effect: () => {
+          if (state.family.spouse) state.family.spouse.relation = Math.min(100, state.family.spouse.relation + 25);
+          return "Bất ngờ tặng bó hồng rực rỡ và sợi dây chuyền lấp lánh khiến đối phương xúc động.";
+        }
+      }
+    ]
+  },
+  house_actions: {
+    title: "🏡 Nhà cửa & Tiện nghi",
+    color: "#8b5cf6",
+    items: [
+      {
+        name: "Sơn sửa sang trang trí lại nhà cửa đón Tết",
+        cost: 25000000,
+        minAge: 18,
+        req: () => state.assets.realEstate.length > 0,
+        reqDesc: "Cần sở hữu bất động sản",
+        effect: () => {
+          state.character.stats.happiness = Math.min(100, state.character.stats.happiness + 12);
+          return "Khoác áo mới sáng sủa cho ngôi nhà mang lại tài lộc vận may ngập tràn.";
+        }
+      },
+      {
+        name: "Sắm mới bộ Sofa & Tivi OLED thông minh",
+        cost: 45000000,
+        minAge: 18,
+        req: () => state.assets.realEstate.length > 0,
+        reqDesc: "Cần sở hữu bất động sản",
+        effect: () => {
+          state.character.stats.happiness = Math.min(100, state.character.stats.happiness + 18);
+          state.character.stats.prestige = Math.min(100, state.character.stats.prestige + 3);
+          return "Tivi siêu nét, sofa êm ái nâng tầm giải trí thư giãn thượng lưu ngay tại gia.";
+        }
+      },
+      {
+        name: "Thi công hồ cá Koi phong thủy cực đẹp",
+        cost: 120000000,
+        minAge: 18,
+        req: () => state.assets.realEstate.length > 0,
+        reqDesc: "Cần sở hữu bất động sản",
+        effect: () => {
+          state.character.stats.happiness = Math.min(100, state.character.stats.happiness + 28);
+          state.character.stats.prestige = Math.min(100, state.character.stats.prestige + 15);
+          return "Xây dựng sân vườn hồ cá chép Nhật rực rỡ sắc màu, tụ khí sinh tài lộc gia đình.";
+        }
+      }
+    ]
+  }
+};
+
+function toggleAccordion(id) {
+  AudioSynth.playClick();
+  state.openAccordions = state.openAccordions || [];
+  let idx = state.openAccordions.indexOf(id);
+  if (idx === -1) {
+    state.openAccordions.push(id);
+  } else {
+    state.openAccordions.splice(idx, 1);
+  }
+  renderActivitiesPanel();
+}
+
+function renderActivitiesPanel() {
+  let container = document.getElementById('activities-panel-inner');
+  if (!container) return;
+  container.innerHTML = "";
+  
+  state.openAccordions = state.openAccordions || [];
+
+  for (let key in ACTIVITIES_DATABASE) {
+    let cat = ACTIVITIES_DATABASE[key];
+    let catId = `accordion-${key}`;
+    let isOpen = state.openAccordions.includes(catId);
+    
+    let itemDiv = document.createElement('div');
+    itemDiv.className = "accordion-item";
+    itemDiv.style.border = "1px solid var(--border-light)";
+    itemDiv.style.borderRadius = "8px";
+    itemDiv.style.marginBottom = "6px";
+    itemDiv.style.background = "rgba(255,255,255,0.01)";
+    itemDiv.style.overflow = "hidden";
+    itemDiv.style.flexShrink = "0";
+    
+    let header = document.createElement('div');
+    header.className = "accordion-header";
+    header.style.padding = "10px 12px";
+    header.style.cursor = "pointer";
+    header.style.fontWeight = "600";
+    header.style.fontSize = "0.85rem";
+    header.style.color = cat.color || "#fff";
+    header.style.display = "flex";
+    header.style.justifyContent = "space-between";
+    header.style.alignItems = "center";
+    header.style.background = "rgba(255,255,255,0.02)";
+    header.onclick = () => toggleAccordion(catId);
+    
+    header.innerHTML = `
+      <span>${cat.title}</span>
+      <span>${isOpen ? '▼' : '▶'}</span>
+    `;
+    itemDiv.appendChild(header);
+    
+    if (isOpen) {
+      let content = document.createElement('div');
+      content.style.padding = "8px 10px";
+      content.style.display = "flex";
+      content.style.flexDirection = "column";
+      content.style.gap = "6px";
+      content.style.background = "rgba(0,0,0,0.15)";
+      
+      cat.items.forEach((item, actIdx) => {
+        let btn = document.createElement('button');
+        btn.className = "activity-btn";
+        btn.style.width = "100%";
+        btn.style.textAlign = "left";
+        btn.style.fontSize = "0.75rem";
+        btn.style.padding = "8px 10px";
+        btn.style.display = "flex";
+        btn.style.justifyContent = "space-between";
+        btn.style.alignItems = "center";
+        btn.style.border = "1px solid var(--border-light)";
+        btn.style.borderRadius = "6px";
+        btn.style.background = "rgba(255,255,255,0.03)";
+        btn.style.color = "var(--color-text)";
+        btn.style.cursor = "pointer";
+        
+        let costVal = typeof item.cost === 'function' ? item.cost() : item.cost;
+        let costText = "";
+        if (costVal > 0) costText = ` (-${formatNumber(costVal)}đ)`;
+        if (typeof item.costLabel === 'function') costText = ` (${item.costLabel()})`;
+        
+        let isMet = true;
+        let reasons = [];
+        
+        if (state.character.age < item.minAge) {
+          isMet = false;
+          reasons.push(`Cần ${item.minAge} tuổi`);
+        }
+        
+        if (state.character.cash < costVal) {
+          isMet = false;
+          reasons.push("Không đủ tiền mặt");
+        }
+        
+        if (item.req && !item.req()) {
+          isMet = false;
+          reasons.push(item.reqDesc || "Chưa đạt yêu cầu");
+        }
+        
+        if (isMet) {
+          btn.innerHTML = `
+            <span>✨ ${item.name}${costText}</span>
+            <span>➔</span>
+          `;
+          btn.onclick = () => performActivity(key, actIdx);
+        } else {
+          btn.disabled = true;
+          btn.style.opacity = "0.4";
+          btn.style.cursor = "not-allowed";
+          btn.innerHTML = `
+            <span>🔒 ${item.name}${costText}</span>
+            <span style="font-size:0.65rem; color:#f87171;">(${reasons.join(', ')})</span>
+          `;
+        }
+        content.appendChild(btn);
+      });
+      itemDiv.appendChild(content);
+    }
+    
+    container.appendChild(itemDiv);
+  }
+}
+
+function performActivity(catKey, idx) {
+  if (!state.character.alive) return;
+  let item = ACTIVITIES_DATABASE[catKey].items[idx];
+  let costVal = typeof item.cost === 'function' ? item.cost() : item.cost;
+  
+  if (state.character.cash < costVal) {
+    AudioSynth.playFail();
+    alert("Bạn không đủ tiền mặt!");
+    return;
+  }
+  
+  state.character.cash -= costVal;
+  AudioSynth.playClick();
+  
+  let msg = item.effect();
+  addLog(msg, 'POSITIVE');
+  updateUI();
+}
+
+/* ==========================================
+   SKILLS & STUDIES SYSTEM
+   ========================================== */
+const SKILLS_DATABASE = [
+  { id: "programming", name: "💻 Lập trình & Công nghệ", desc: "Tăng cơ hội thăng tiến ngành IT & Khởi nghiệp.", cost: 8000000 },
+  { id: "english", name: "🇬🇧 Ngoại ngữ (IELTS)", desc: "Giúp du lịch nước ngoài và thăng chức quan chức.", cost: 6000000 },
+  { id: "business", name: "📈 Quản trị Kinh doanh", desc: "Tăng doanh số và khả năng sinh lời của Startup.", cost: 12000000 },
+  { id: "negotiation", name: "🤝 Đàm phán & Ngoại giao", desc: "Gia tăng Tình cảm và cải thiện quan hệ gia tộc.", cost: 10000000 },
+  { id: "politics", name: "🏛️ Lý luận Chính trị", desc: "Gia tăng thế lực và Uy tín trong bộ máy nhà nước.", cost: 15000000 }
+];
+
+function renderSkillsTab() {
+  let container = document.getElementById('skills-tab-content');
+  if (!container) return;
+  
+  state.character.skills = state.character.skills || {};
+  state.character.certs = state.character.certs || [];
+  
+  let skillsHtml = SKILLS_DATABASE.map(skill => {
+    let lvl = state.character.skills[skill.id] || 0;
+    return `
+      <div style="background:rgba(255,255,255,0.02); padding:10px; border-radius:8px; border:1px solid var(--border-light); display:flex; flex-direction:column; gap:4px;">
+        <div style="display:flex; justify-content:space-between; font-size:0.8rem; font-weight:700;">
+          <span>${skill.name}</span>
+          <span style="color:var(--color-intellect);">${lvl}%</span>
+        </div>
+        <div style="font-size:0.7rem; color:var(--color-text-muted);">${skill.desc}</div>
+        <div style="background:rgba(255,255,255,0.1); height:6px; border-radius:3px; overflow:hidden; margin:4px 0;">
+          <div style="width:${lvl}%; background:linear-gradient(90deg, #3b82f6, #8b5cf6); height:100%;"></div>
+        </div>
+        <button class="btn-mini btn-mini-buy" style="align-self:flex-end; font-size:0.7rem; padding:4px 8px; margin-top:2px;" onclick="trainSkill('${skill.id}')">
+          Luyện tập (${formatNumber(skill.cost)} đ)
+        </button>
+      </div>
+    `;
+  }).join("");
+  
+  let certsListHtml = state.character.certs.length > 0
+    ? state.character.certs.map(c => `<div style="font-size:0.75rem; color:#34d399; background:rgba(16, 185, 129, 0.1); border:1px solid rgba(16, 185, 129, 0.2); padding:6px 10px; border-radius:6px; margin-bottom:4px;">📜 ${c}</div>`).join("")
+    : `<div style="font-size:0.7rem; color:var(--color-text-muted); text-align:center; padding:10px;">Chưa đạt chứng chỉ nào. Đạt cấp độ 100% kỹ năng tương ứng để nhận chứng chỉ.</div>`;
+
+  container.innerHTML = `
+    <div style="display:flex; flex-direction:column; gap:12px; width:100%;">
+      <div class="panel-section-title" style="color:var(--color-intellect); font-size:0.95rem; font-weight:800; border-bottom:1px solid var(--border-light); padding-bottom:6px;">📚 Đào Tạo & Kỹ Năng</div>
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        ${skillsHtml}
+      </div>
+      
+      <div class="panel-section-title" style="color:var(--color-happiness); margin-top:8px; font-size:0.95rem; font-weight:800; border-bottom:1px solid var(--border-light); padding-bottom:6px;">📜 Chứng Chỉ Đã Đạt</div>
+      <div>
+        ${certsListHtml}
+      </div>
+    </div>
+  `;
+}
+
+function trainSkill(id) {
+  if (!state.character.alive) return;
+  let skill = SKILLS_DATABASE.find(s => s.id === id);
+  if (state.character.cash < skill.cost) {
+    AudioSynth.playFail();
+    alert("Bạn không đủ tiền mặt học khóa học này!");
+    return;
+  }
+  
+  state.character.skills = state.character.skills || {};
+  let currentLevel = state.character.skills[id] || 0;
+  if (currentLevel >= 100) {
+    alert("Kỹ năng này đã đạt cấp độ tối đa (100%!)");
+    return;
+  }
+  
+  AudioSynth.playClick();
+  state.character.cash -= skill.cost;
+  
+  let gained = 8 + Math.floor(Math.random() * 10);
+  let newLevel = Math.min(100, currentLevel + gained);
+  state.character.skills[id] = newLevel;
+  
+  state.character.stats.intellect = Math.min(100, state.character.stats.intellect + 3);
+  
+  let logMsg = `Đóng học phí ${formatNumber(skill.cost)} đ tham gia đào tạo ${skill.name}. Cấp độ mới: ${newLevel}%.`;
+  
+  if (newLevel === 100) {
+    let certName = "";
+    if (id === 'programming') certName = "Chứng chỉ AWS Certified Solutions Architect";
+    else if (id === 'english') certName = "Chứng chỉ IELTS Academic 8.0";
+    else if (id === 'business') certName = "Bằng Thạc sĩ Quản trị Kinh doanh (MBA)";
+    else if (id === 'negotiation') certName = "Chứng chỉ Đàm phán Thương mại Quốc tế";
+    else if (id === 'politics') certName = "Bằng Cao cấp Lý luận Chính trị - Hành chính";
+    
+    if (certName && !state.character.certs.includes(certName)) {
+      state.character.certs.push(certName);
+      logMsg += ` 🎉 Nhận chứng chỉ: ${certName}!`;
+      EffectEngine.triggerConfetti();
+    }
+  }
+  
+  addLog(logMsg, 'POSITIVE');
+  updateUI();
+}
+
+/* ==========================================
+   SOCIAL MEDIA PANEL SYSTEM
+   ========================================== */
+function renderSocialMediaPanel() {
+  let container = document.getElementById('social-media-panel');
+  if (!container) return;
+  
+  let media = state.character.socialMedia;
+  let totalFollowers = 0;
+  for (let key in media) {
+    totalFollowers += media[key].followers;
+  }
+  
+  let cardsHtml = Object.keys(media).map(key => {
+    let p = media[key];
+    let isVIP = p.followers > 100000 ? "⭐ VIP KOLS" : "Thành viên";
+    return `
+      <div style="background:rgba(255,255,255,0.02); padding:10px; border-radius:8px; border:1px solid var(--border-light); display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <div style="font-weight:700; font-size:0.8rem; display:flex; align-items:center; gap:6px;">
+            <span>${p.icon}</span>
+            <span>${p.platform}</span>
+          </div>
+          <div style="font-size:0.7rem; color:var(--color-text-muted); margin-top:2px;">Người theo dõi: <strong style="color:#fff; font-size:0.75rem;">${formatNumber(p.followers)}</strong></div>
+        </div>
+        <span style="font-size:0.65rem; padding:3px 6px; border-radius:4px; background:rgba(255,255,255,0.05); border:1px solid var(--border-light); color:var(--color-text-muted);">${isVIP}</span>
+      </div>
+    `;
+  }).join("");
+
+  container.innerHTML = `
+    <div style="display:flex; flex-direction:column; gap:12px; width:100%;">
+      <div class="panel-section-title" style="color:var(--color-relationships); font-size:0.95rem; font-weight:800; border-bottom:1px solid var(--border-light); padding-bottom:6px;">📱 Mạng Xã Hội Cá Nhân</div>
+      <div style="background:rgba(6, 182, 212, 0.1); border:1px solid rgba(6, 182, 212, 0.2); padding:10px; border-radius:8px; display:flex; justify-content:space-between; align-items:center;">
+        <span style="font-size:0.8rem; font-weight:700; color:var(--color-relationships);">Tổng Reach (Theo dõi):</span>
+        <strong style="font-size:0.85rem; color:#fff;">${formatNumber(totalFollowers)} flws</strong>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:6px;">
+        ${cardsHtml}
+      </div>
+      
+      <div style="font-size:0.7rem; color:var(--color-text-muted); text-align:center; padding:10px; line-height:1.3; border-top:1px dashed var(--border-light); margin-top:8px;">
+        💡 Mẹo: Thực hiện đăng ảnh, video TikTok hoặc chạy quảng cáo trong Tab <strong>Hoạt động</strong> để tăng người theo dõi!
+      </div>
+    </div>
+  `;
+}
+
+/* ==========================================
+   ACHIEVEMENTS SYSTEM
+   ========================================== */
+const ACHIEVEMENTS_DATABASE = [
+  { id: "ach_millionaire", title: "💰 Đại gia tiền tỷ", desc: "Tổng giá trị tài sản ròng vượt quá 1 Tỷ đồng.", check: () => calculateNetWorth() >= 1000000000 },
+  { id: "ach_multimillionaire", title: "🏛️ Tài phiệt chục tỷ", desc: "Tổng giá trị tài sản ròng vượt quá 10 Tỷ đồng.", check: () => calculateNetWorth() >= 10000000000 },
+  { id: "ach_politician", title: "🛡️ Trụ cột tỉnh", desc: "Bổ nhiệm chức vụ Bí thư Tỉnh ủy hoặc Chủ tịch Tỉnh cấp tỉnh.", check: () => state.character.politicsLevel >= 5 },
+  { id: "ach_conglomerate", title: "🏢 Chủ tịch tập đoàn", desc: "Sở hữu một Tập đoàn đa ngành quy mô vốn hóa lớn.", check: () => state.character.companies && state.character.companies.some(co => co.isConglomerate) },
+  { id: "ach_social_star", title: "👑 KOLs quốc dân", desc: "Đạt hơn 1.000.000 followers trên các nền tảng MXH.", check: () => {
+    let total = 0;
+    for (let platform in state.character.socialMedia) total += state.character.socialMedia[platform].followers;
+    return total >= 1000000;
+  }},
+  { id: "ach_professor", title: "🎓 Học giả đỉnh phong", desc: "Xét duyệt thành công học hàm Phó Giáo sư / Giáo sư.", check: () => state.character.certs.includes("Học hàm Giáo sư") || state.character.certs.includes("Học hàm Phó Giáo sư") },
+  { id: "ach_tax_master", title: "🕵️ Trùm trốn thuế", desc: "Từng rửa tiền hoặc trốn thuế quy mô lớn không bị phạt tù.", check: () => state.character.logs.some(l => l.text.includes("trốn thuế") || l.text.includes("rửa tiền")) && !state.character.everJailed }
+];
+
+function calculateNetWorth() {
+  let net = state.character.cash;
+  
+  state.assets.realEstate.forEach(re => {
+    net += re.price;
+    if (re.isBuilt) net += re.buildCost || 0;
+  });
+  
+  state.assets.vehicles.forEach(v => {
+    net += v.price;
+  });
+  
+  if (state.assets.luxuryItems) {
+    state.assets.luxuryItems.forEach(l => {
+      net += l.price;
+    });
+  }
+  
+  for (let ticker in state.assets.stocks) {
+    net += state.assets.stocks[ticker].shares * state.stockPrices[ticker];
+  }
+  
+  if (state.character.companies) {
+    state.character.companies.forEach(co => {
+      net += co.valuation * (co.ownershipPercent / 100);
+    });
+  }
+  
+  let totalDebt = state.character.loans ? state.character.loans.reduce((acc, curr) => acc + curr.amount, 0) : 0;
+  net -= totalDebt;
+  
+  return net;
+}
+
+function renderAchievementsPanel() {
+  let container = document.getElementById('achievements-panel');
+  if (!container) return;
+  
+  state.character.achievements = state.character.achievements || [];
+  
+  let achievementsHtml = ACHIEVEMENTS_DATABASE.map(ach => {
+    let isUnlocked = state.character.achievements.includes(ach.id);
+    if (!isUnlocked && ach.check()) {
+      state.character.achievements.push(ach.id);
+      isUnlocked = true;
+      addLog(`🏆 MỞ KHÓA THÀNH TỰU: ${ach.title}!`, 'ACHIEVEMENT');
+      EffectEngine.triggerConfetti();
+    }
+    
+    let color = isUnlocked ? "var(--color-integrity)" : "var(--color-text-muted)";
+    let opacity = isUnlocked ? "1" : "0.5";
+    let border = isUnlocked ? "1px solid rgba(245, 158, 11, 0.3)" : "1px solid var(--border-light)";
+    let bg = isUnlocked ? "rgba(245, 158, 11, 0.05)" : "rgba(255,255,255,0.01)";
+    
+    return `
+      <div style="background:${bg}; padding:10px; border-radius:8px; border:${border}; display:flex; align-items:center; gap:10px; opacity:${opacity};">
+        <span style="font-size:1.5rem; color:${color};">${isUnlocked ? '🏆' : '🔒'}</span>
+        <div>
+          <div style="font-weight:700; font-size:0.8rem; color:${isUnlocked ? '#fff' : 'var(--color-text-muted)'};">${ach.title}</div>
+          <div style="font-size:0.65rem; color:var(--color-text-muted); margin-top:2px;">${ach.desc}</div>
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  let unlockedCount = state.character.achievements.length;
+  let totalCount = ACHIEVEMENTS_DATABASE.length;
+
+  container.innerHTML = `
+    <div style="display:flex; flex-direction:column; gap:12px; width:100%;">
+      <div class="panel-section-title" style="color:var(--color-integrity); font-size:0.95rem; font-weight:800; border-bottom:1px solid var(--border-light); padding-bottom:6px;">🏆 Thành Tựu Trọn Đời (${unlockedCount}/${totalCount})</div>
+      <div style="display:flex; flex-direction:column; gap:6px;">
+        ${achievementsHtml}
+      </div>
+    </div>
+  `;
 }
 
 window.onload = function() {

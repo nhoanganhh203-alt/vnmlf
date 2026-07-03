@@ -681,7 +681,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 15px;
-  overflow-y: auto;
+  overflow: hidden;
 }
 
 .sidebar-tabs {
@@ -711,10 +711,15 @@ body {
   display: none;
   flex-direction: column;
   gap: 15px;
+  flex-grow: 1;
+  overflow-y: auto;
+  padding-right: 4px;
 }
 
 .tab-content-panel.active {
   display: flex;
+  flex-grow: 1;
+  overflow-y: auto;
 }
 
 .right-panel-card {

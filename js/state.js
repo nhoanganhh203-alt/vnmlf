@@ -75,6 +75,7 @@ let state = {
     totalDonated: 0,
     overseasTrips: 0,
     insurances: [], // BHXH, BHYT, BHTN...
+    pets: [],       // Danh sách thú cưng: { name, type, age, health }
     creditScore: 600, // Điểm tín dụng từ 300 - 900
     timeline: [], // Dòng lịch sử cuộc đời
     will: null, // Di chúc thừa kế: null hoặc "father", "mother", "spouse", "children"
@@ -142,6 +143,12 @@ let state = {
     realEstate: [],
     vehicles: [], // Danh sách xe cộ sở hữu
     luxuryItems: [], // Danh sách vật phẩm xa xỉ sở hữu
+    gold: 0,        // Lượng vàng SJC sở hữu (lượng)
+    usd: 0,         // Lượng USD sở hữu
+    eur: 0,         // Lượng EUR sở hữu
+    jpy: 0,         // Lượng JPY sở hữu
+    bonds: [],      // Danh sách trái phiếu sở hữu
+    funds: [],      // Danh sách chứng chỉ quỹ sở hữu
     stocks: {
       VCB: { shares: 0, avgBuyPrice: 0 }, BID: { shares: 0, avgBuyPrice: 0 }, CTG: { shares: 0, avgBuyPrice: 0 },
       TCB: { shares: 0, avgBuyPrice: 0 }, MBB: { shares: 0, avgBuyPrice: 0 }, VPB: { shares: 0, avgBuyPrice: 0 },

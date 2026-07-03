@@ -35,7 +35,7 @@ function triggerBirthEvent() {
 function checkRivalsTrigger() {
   let char = state.character;
   let isOfficial = char.job.includes("Cảnh sát") || char.job.includes("Chánh án") || char.job.includes("Phó Thủ trưởng") || char.job.includes("Bí thư");
-  let isBusinessOwner = char.company !== null && char.company.valuation > 500000000;
+  let isBusinessOwner = char.companies && char.companies.length > 0 && char.companies.some(co => co.valuation > 500000000);
   
   if ((isOfficial || isBusinessOwner) && state.rivals.length === 0 && char.age >= 28 && Math.random() < 0.30) {
     let rivalName = generateName('Nam');
@@ -56,7 +56,7 @@ function triggerRivalConflictEvent() {
   if (!rival.active) return false;
 
   let char = state.character;
-  let co = char.company;
+  let co = (char.companies && char.companies.length > 0) ? char.companies[0] : null;
 
   if (rival.type === 'thương trường' && co) {
     state.activeEvent = {
@@ -146,8 +146,15 @@ function triggerAnnualEvent() {
   let char = state.character;
   let age = char.age;
 
+  if (state.activeEvent) {
+    renderEventCard();
+    return;
+  }
+
+  let isMilestoneAge = [0, 6, 12, 16, 18].includes(age);
+
   // HỘP LỰA CHỌN SỰ KIỆN ANH CHỊ EM (SIBLINGS) NGẪU NHIÊN NẾU CÓ
-  if (state.family.siblings && state.family.siblings.length > 0 && Math.random() < 0.22 && age >= 8) {
+  if (!isMilestoneAge && state.family.siblings && state.family.siblings.length > 0 && Math.random() < 0.22 && age >= 8) {
     let sib = state.family.siblings[Math.floor(Math.random() * state.family.siblings.length)];
     if (sib.alive) {
       let roll = Math.random();
@@ -203,7 +210,7 @@ function triggerAnnualEvent() {
   }
 
   // HỘP LỰA CHỌN SỰ KIỆN XE CỘ (VEHICLES) NGẪU NHIÊN NẾU CÓ XE
-  if (state.assets.vehicles && state.assets.vehicles.length > 0 && Math.random() < 0.18 && age >= 16) {
+  if (!isMilestoneAge && state.assets.vehicles && state.assets.vehicles.length > 0 && Math.random() < 0.18 && age >= 16) {
     let car = state.assets.vehicles[Math.floor(Math.random() * state.assets.vehicles.length)];
     let roll = Math.random();
     
@@ -572,7 +579,7 @@ function triggerAnnualEvent() {
 
     // Kiểm tra kỷ luật Cán bộ
     let isOfficial = char.job.includes("Cảnh sát") || char.job.includes("CQCSĐT") || char.job.includes("Chánh án") || char.job.includes("Bí thư");
-    if (isOfficial && char.stats.integrity < 35 && Math.random() < 0.35) {
+    if (!isMilestoneAge && isOfficial && char.stats.integrity < 35 && Math.random() < 0.35) {
       state.activeEvent = {
         title: "ĐOÀN THANH TRA ỦY BAN KIỂM TRA TRUNG ƯƠNG RÀ SOÁT",
         tag: "danger",
@@ -609,7 +616,7 @@ function triggerAnnualEvent() {
 
     // Tuyển trạch Big Tech
     let isSeniorDev = char.job.includes("Senior") || char.job.includes("CTO");
-    if (char.stats.intellect > 92 && isSeniorDev && Math.random() < 0.25) {
+    if (!isMilestoneAge && char.stats.intellect > 92 && isSeniorDev && Math.random() < 0.25) {
       state.activeEvent = {
         title: "HEADHUNTER BIG TECH FACEBOOK SĂN ĐÓN",
         tag: "career",
