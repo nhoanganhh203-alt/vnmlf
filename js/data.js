@@ -39,68 +39,521 @@ function generateNameWithSurname(gender, surname) {
   return `${surname} ${m} ${l}`;
 }
 
-const FAMILY_BACKGROUNDS = [
+// Helper formatNumber locally inside data.js (before it is loaded in state.js)
+function localFormatNumber(num) {
+  return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+}
+
+function formatWealth(num) {
+  if (num >= 1000000000000) {
+    let rawBillion = num / 1000000000;
+    return localFormatNumber(Math.round(rawBillion)) + " tỷ";
+  } else if (num >= 1000000000) {
+    let rawBillion = num / 1000000000;
+    if (rawBillion % 1 === 0) return rawBillion + " tỷ";
+    return rawBillion.toFixed(1).replace('.', ',') + " tỷ";
+  } else if (num >= 1000000) {
+    let rawMillion = num / 1000000;
+    if (rawMillion % 1 === 0) return rawMillion + " triệu";
+    return rawMillion.toFixed(1).replace('.', ',') + " triệu";
+  } else if (num >= 1000) {
+    return localFormatNumber(Math.round(num / 1000)) + " nghìn";
+  }
+  return num + " đồng";
+}
+
+const PRESET_FAMILY_BACKGROUNDS = [
   {
-    name: "Đại gia Bất động sản",
-    desc: "Bạn sinh ra trong một căn biệt thự Vinhomes lộng lẫy. Bố bạn là chủ tịch tập đoàn địa ốc khét tiếng, mẹ là phu nhân quý phái.",
+    name: "Gia đình YouTuber nổi tiếng ⭐⭐⭐⭐⭐",
+    fatherJob: "YouTuber 5,2 triệu người đăng ký",
+    motherJob: "Quản lý kênh & thương hiệu",
+    residence: "Biệt thự 800m² tại TP.HCM",
+    vehicles: ["Rolls-Royce Cullinan", "Ferrari 296 GTB", "Mercedes-Maybach GLS600"],
+    familyWealth: 380000000000,
+    cash: 1500000000,
+    statsMod: { happiness: 20, health: 5, intellect: -5, appearance: 15, prestige: 35, integrity: -20, relationships: 15 }
+  },
+  {
+    name: "Gia đình Chủ tập đoàn bất động sản ⭐⭐⭐⭐⭐",
+    fatherJob: "Chủ tịch tập đoàn bất động sản",
+    motherJob: "Phó Chủ tịch HĐQT",
+    residence: "Dinh thự ven sông",
+    vehicles: ["Máy bay riêng", "Trực thăng"],
+    familyWealth: 12000000000000,
+    cash: 30000000000,
+    statsMod: { happiness: 20, health: 5, intellect: -5, appearance: 15, prestige: 40, integrity: -25, relationships: 15 }
+  },
+  {
+    name: "Gia đình Chủ doanh nghiệp MMO ⭐⭐⭐⭐⭐",
+    fatherJob: "Founder công ty MMO & Digital Marketing",
+    motherJob: "CEO công ty quảng cáo",
+    residence: "Biệt thự thông minh",
+    vehicles: ["Lamborghini Urus", "Mercedes S-Class"],
+    familyWealth: 620000000000,
+    cash: 8000000000,
+    statsMod: { happiness: 20, health: 5, intellect: -5, appearance: 15, prestige: 35, integrity: -20, relationships: 15 }
+  },
+  {
+    name: "Gia đình Streamer số 1 ⭐⭐⭐⭐⭐",
+    fatherJob: "Streamer 20 triệu follower",
+    motherJob: "Idol TikTok",
+    residence: "Penthouse hạng sang",
+    vehicles: [],
+    familyWealth: 250000000000,
+    cash: 3000000000,
+    statsMod: { happiness: 20, health: 5, intellect: -5, appearance: 15, prestige: 35, integrity: -20, relationships: 15 }
+  },
+  {
+    name: "Gia đình Chủ ngân hàng ⭐⭐⭐⭐⭐",
+    fatherJob: "Chủ tịch ngân hàng tư nhân",
+    motherJob: "Thành viên HĐQT",
+    residence: "Biệt phủ",
+    vehicles: [],
+    familyWealth: 25000000000000,
+    cash: 50000000000,
+    statsMod: { happiness: 20, health: 5, intellect: -5, appearance: 15, prestige: 40, integrity: -25, relationships: 15 }
+  },
+  {
+    name: "Gia đình Chủ chuỗi siêu thị ⭐⭐⭐⭐",
+    fatherJob: "Chủ chuỗi siêu thị toàn quốc",
+    motherJob: "Giám đốc tài chính",
+    residence: "Biệt thự cao cấp",
+    vehicles: [],
+    familyWealth: 1800000000000,
+    cash: 15000000000,
+    statsMod: { happiness: 15, health: 5, intellect: 10, appearance: 10, prestige: 25, integrity: -15, relationships: 10 }
+  },
+  {
+    name: "Gia đình Chủ hãng game ⭐⭐⭐⭐",
+    fatherJob: "Founder studio game",
+    motherJob: "Giám đốc vận hành",
+    residence: "Villa",
+    vehicles: [],
+    familyWealth: 520000000000,
+    cash: 5000000000,
+    statsMod: { happiness: 15, health: 5, intellect: 10, appearance: 10, prestige: 25, integrity: -15, relationships: 10 }
+  },
+  {
+    name: "Gia đình Bác sĩ nổi tiếng ⭐⭐⭐⭐",
+    fatherJob: "Giám đốc bệnh viện tư",
+    motherJob: "Bác sĩ chuyên khoa",
+    residence: "Biệt thự",
+    vehicles: [],
+    familyWealth: 65000000000,
     cash: 800000000,
-    statsMod: { happiness: 15, health: 5, intellect: -5, appearance: 15, prestige: 20, integrity: -20, relationships: 10 }
+    statsMod: { happiness: 15, health: 10, intellect: 15, appearance: 10, prestige: 25, integrity: 10, relationships: 12 }
   },
   {
-    name: "Gia đình chính trị",
-    desc: "Bố bạn là Chánh án Tòa án nhân dân tỉnh, Mẹ là phó giám đốc sở. Bạn được học nề nếp gia phong nghiêm cẩn.",
-    cash: 300000000,
-    statsMod: { happiness: 10, health: 0, intellect: 15, appearance: 5, prestige: 30, integrity: -10, relationships: 20 }
-  },
-  {
-    name: "Trí thức cao cấp",
-    desc: "Bố bạn là Viện trưởng Viện nghiên cứu khoa học, Mẹ là phó giáo sư y khoa tại bệnh viện lớn. Sách vở ngập tràn tuổi thơ bạn.",
-    cash: 150000000,
-    statsMod: { happiness: 10, health: 5, intellect: 25, appearance: 0, prestige: 15, integrity: 15, relationships: 5 }
-  },
-  {
-    name: "Tướng tá Quân đội",
-    desc: "Bố bạn là Thiếu tướng Tư lệnh Quân khu, mẹ là bác sĩ trong bệnh viện quân y. Từ nhỏ bạn đã sống trong khu gia binh kỷ luật thép.",
-    cash: 250000000,
-    statsMod: { happiness: 5, health: 15, intellect: 10, appearance: 0, prestige: 35, integrity: 20, relationships: 15 }
-  },
-  {
-    name: "Lãnh đạo ngành Công an",
-    desc: "Bố bạn là Đại tá - Thủ trưởng Cơ quan Cảnh sát điều tra tỉnh, mẹ làm kiểm sát viên. Nhà bạn lúc nào cũng nghiêm trang.",
-    cash: 200000000,
-    statsMod: { happiness: 5, health: 10, intellect: 15, appearance: 0, prestige: 30, integrity: 5, relationships: 25 }
-  },
-  {
-    name: "Chủ lò MMO / Vua tiền số",
-    desc: "Bố mẹ bạn là những tay chơi MMO đời đầu, sở hữu các trang trại trâu cày bitcoin và hệ thống affiliate xuyên biên giới.",
+    name: "Gia đình Luật sư ⭐⭐⭐⭐",
+    fatherJob: "Luật sư điều hành hãng luật",
+    motherJob: "Công chứng viên",
+    residence: "Nhà phố cao cấp",
+    vehicles: [],
+    familyWealth: 48000000000,
     cash: 600000000,
-    statsMod: { happiness: 10, health: -10, intellect: 20, appearance: 5, prestige: 10, integrity: -15, relationships: 5 }
+    statsMod: { happiness: 12, health: 5, intellect: 20, appearance: 10, prestige: 25, integrity: 10, relationships: 12 }
   },
   {
-    name: "Tiểu thương buôn bán",
-    desc: "Mẹ bạn là tiểu thương có sạp lớn ở chợ Đồng Xuân, bố là tài xế xe tải đường dài. Cuộc sống nhộn nhịp, nhạy bén từ nhỏ.",
-    cash: 50000000,
+    name: "Gia đình Chủ chuỗi nhà hàng ⭐⭐⭐⭐",
+    fatherJob: "Chủ chuỗi lẩu nướng",
+    motherJob: "Điều hành nhà hàng",
+    residence: "Biệt thự",
+    vehicles: [],
+    familyWealth: 180000000000,
+    cash: 2000000000,
+    statsMod: { happiness: 15, health: 5, intellect: 10, appearance: 10, prestige: 25, integrity: -15, relationships: 10 }
+  },
+  {
+    name: "Gia đình Chủ nhà máy ⭐⭐⭐⭐",
+    fatherJob: "Chủ nhà máy sản xuất nội thất",
+    motherJob: "Kế toán trưởng",
+    residence: "Villa",
+    vehicles: [],
+    familyWealth: 120000000000,
+    cash: 1200000000,
+    statsMod: { happiness: 15, health: 5, intellect: 10, appearance: 10, prestige: 25, integrity: -15, relationships: 10 }
+  },
+  {
+    name: "Gia đình Công an ⭐⭐⭐",
+    fatherJob: "Lãnh đạo đơn vị công an cấp tỉnh",
+    motherJob: "Giáo viên THPT",
+    residence: "Nhà phố",
+    vehicles: [],
+    familyWealth: 12000000000,
+    cash: 200000000,
+    statsMod: { happiness: 10, health: 5, intellect: 15, appearance: 5, prestige: 20, integrity: 10, relationships: 15 }
+  },
+  {
+    name: "Gia đình Quân đội ⭐⭐⭐",
+    fatherJob: "Sĩ quan cấp tá",
+    motherJob: "Bác sĩ quân y",
+    residence: "Nhà công vụ",
+    vehicles: [],
+    familyWealth: 8000000000,
+    cash: 120000000,
+    statsMod: { happiness: 10, health: 10, intellect: 15, appearance: 0, prestige: 20, integrity: 15, relationships: 12 }
+  },
+  {
+    name: "Gia đình Giáo viên ⭐⭐",
+    fatherJob: "Giáo viên THPT",
+    motherJob: "Giảng viên đại học",
+    residence: "Nhà phố nhỏ",
+    vehicles: [],
+    familyWealth: 4000000000,
+    cash: 80000000,
+    statsMod: { happiness: 10, health: 5, intellect: 10, appearance: 0, prestige: 10, integrity: 15, relationships: 10 }
+  },
+  {
+    name: "Gia đình Kỹ sư công nghệ ⭐⭐⭐",
+    fatherJob: "Kỹ sư AI",
+    motherJob: "Product Manager",
+    residence: "Chung cư cao cấp",
+    vehicles: [],
+    familyWealth: 22000000000,
+    cash: 350000000,
+    statsMod: { happiness: 10, health: 5, intellect: 20, appearance: 5, prestige: 15, integrity: 10, relationships: 10 }
+  },
+  {
+    name: "Gia đình Chủ cửa hàng điện thoại ⭐⭐⭐",
+    fatherJob: "Chủ chuỗi cửa hàng điện thoại",
+    motherJob: "Quản lý kinh doanh",
+    residence: "Nhà mặt phố",
+    vehicles: [],
+    familyWealth: 30000000000,
+    cash: 500000000,
+    statsMod: { happiness: 10, health: 0, intellect: 15, appearance: 10, prestige: 15, integrity: -5, relationships: 15 }
+  },
+  {
+    name: "Gia đình Tiểu thương ⭐⭐",
+    fatherJob: "Kinh doanh vật liệu xây dựng",
+    motherJob: "Bán quần áo",
+    residence: "Nhà mặt tiền",
+    vehicles: [],
+    familyWealth: 9000000000,
+    cash: 150000000,
     statsMod: { happiness: 5, health: 0, intellect: 5, appearance: 5, prestige: 5, integrity: 5, relationships: 20 }
   },
   {
-    name: "Công nhân viên chức nghèo",
-    desc: "Bố làm nhân viên văn thư quận, mẹ là giáo viên mầm non công lập. Cuộc sống tuy eo hẹp tiền bạc nhưng ngập tràn tình cảm.",
-    cash: 15000000,
-    statsMod: { happiness: 15, health: 5, intellect: 5, appearance: 0, prestige: 0, integrity: 15, relationships: 10 }
+    name: "Gia đình Công nhân ⭐",
+    fatherJob: "Công nhân khu công nghiệp",
+    motherJob: "Công nhân may",
+    residence: "Nhà cấp 4",
+    vehicles: [],
+    familyWealth: 700000000,
+    cash: 5000000,
+    statsMod: { happiness: 5, health: 10, intellect: 5, appearance: -5, prestige: -10, integrity: 15, relationships: 10 }
   },
   {
-    name: "Nông dân nghèo",
-    desc: "Bạn cất tiếng khóc chào đời tại một ngôi nhà ngói đơn sơ vùng thôn quê. Bố mẹ cấy lúa nuôi bạn lớn khôn trong lam lũ.",
-    cash: 3000000,
-    statsMod: { happiness: -5, health: 20, intellect: 0, appearance: -10, prestige: -10, integrity: 20, relationships: 5 }
+    name: "Gia đình Nông dân ⭐",
+    fatherJob: "Trồng cây ăn quả",
+    motherJob: "Chăn nuôi",
+    residence: "Nhà vườn",
+    vehicles: [],
+    familyWealth: 1500000000,
+    cash: 10000000,
+    statsMod: { happiness: -5, health: 15, intellect: 0, appearance: -10, prestige: -15, integrity: 20, relationships: 5 }
   },
   {
-    name: "Ngư dân vùng biển",
-    desc: "Sinh ra tại vạn chài miền Trung quanh năm đầy nắng gió. Bố mẹ bạn quanh năm bám biển trên những con tàu đánh cá xa bờ.",
-    cash: 8000000,
-    statsMod: { happiness: 5, health: 25, intellect: -5, appearance: -5, prestige: -5, integrity: 15, relationships: 10 }
+    name: "Gia đình Hộ nghèo ⭐",
+    fatherJob: "Lao động tự do",
+    motherJob: "Bán hàng rong",
+    residence: "Nhà cấp 4 cũ",
+    vehicles: [],
+    familyWealth: 80000000,
+    cash: 500000,
+    statsMod: { happiness: -10, health: 5, intellect: 5, appearance: -10, prestige: -20, integrity: 20, relationships: 5 }
   }
 ];
+
+const DYNAMIC_JOBS_FATHER = {
+  tier1: [
+    "Phụ hồ công trình", "Người bán vé số dạo", "Người thu mua phế liệu", "Tài xế Grab chở khách", 
+    "Xe ôm truyền thống", "Phục vụ quán trà sữa", "Bảo vệ dân phố", "Bốc xếp ở chợ đầu mối", 
+    "Thợ đánh giày", "Lao động tự do", "Công nhân dệt may", "Công nhân da giày", 
+    "Thợ lò khai thác than", "Thợ hàn xì tự do", "Thợ cơ khí sửa xe cỏ", "Nông dân cấy lúa", 
+    "Ngư dân đi biển thuê", "Thợ sửa khóa vỉa hè", "Thợ thông cống", "Người làm vườn thuê"
+  ],
+  tier2: [
+    "Giáo viên tiểu học công lập", "Giáo viên mầm non tư thục", "Công chức UBND xã", 
+    "Nhân viên văn thư lưu trữ", "Tài xế taxi công nghệ", "Thợ làm tóc tiệm bình dân", 
+    "Thợ xăm hình nghệ thuật", "Kế toán viên doanh nghiệp nhỏ", "Nhân viên tín dụng ngân hàng", 
+    "Kỹ thuật viên lắp đặt mạng", "Nhân viên bán hàng siêu thị", "Thợ điện nước dân dụng", 
+    "Chủ tiệm tạp hóa nhỏ", "Tiểu thương bán rau chợ lẻ", "Tài xế lái xe tải nhỏ", 
+    "Nhân viên giữ kho", "Tiếp tân khách sạn 2 sao", "Thiết kế đồ họa junior", 
+    "Biên tập viên báo điện tử", "Trưởng ca siêu thị mini"
+  ],
+  tier3: [
+    "Giáo viên THPT chuyên", "Giảng viên đại học công lập", "Kỹ sư phần mềm Fullstack", 
+    "Kỹ sư AI & Machine Learning", "Chuyên viên phân tích tài chính SSI", "Trưởng phòng nhân sự công ty nhỏ", 
+    "Bác sĩ đa khoa bệnh viện tỉnh", "Luật sư tư vấn doanh nghiệp", "Kỹ sư giám sát công trình xây dựng", 
+    "Kiểm toán viên KPMG", "Tiếp viên hàng không Vietnam Airlines", "Phi công phó Vietjet Air", 
+    "Phóng viên báo Tuổi Trẻ", "Biên dịch viên cabin tự do", "Kiến trúc sư thiết kế nội thất", 
+    "Quản lý nhà hàng ẩm thực", "Trưởng nhóm Marketing Agency", "Chủ tiệm sửa xe phân khối lớn", 
+    "Thầu xây dựng nhà dân dụng", "Chủ tiệm vàng bạc nhỏ"
+  ],
+  tier4: [
+    "Giám đốc chi nhánh Vietcombank", "Trưởng khoa bệnh viện phụ sản", "Bác sĩ thẩm mỹ viện uy tín", 
+    "Luật sư tranh tụng danh tiếng", "Founder studio game di động", "Chủ chuỗi lẩu nướng BBQ", 
+    "Chủ nhà máy sản xuất đồ nội thất", "Chủ xưởng may mặc xuất khẩu", "Cơ trưởng Boeing 787", 
+    "CEO startup công nghệ AI", "Nhà đầu vt bất động sản tự do", "Chủ chuỗi cửa hàng điện thoại di động", 
+    "KOL Streamer có tiếng", "YouTuber review công nghệ (100k sub)", "Giám đốc tài chính (CFO) công ty lớn", 
+    "Giám đốc vận hành (COO) doanh nghiệp logistics"
+  ],
+  tier5: [
+    "Chủ tịch tập đoàn bất động sản", "Chủ tịch ngân hàng tư nhân lớn", "Founder công ty MMO & Digital Marketing", 
+    "Streamer hàng đầu (20M follower)", "YouTuber nổi tiếng (5.2M subscriber)", "Phó Chủ tịch HĐQT tập đoàn thép lớn", 
+    "CEO tổng công ty logistics xuyên quốc gia", "Chủ chuỗi siêu thị bán lẻ toàn quốc", "Chủ hãng hàng không tư nhân", 
+    "Nhà đầu tư tài chính quốc tế", "Nhà đầu tư chứng khoán mập cá nhân", "Trùm xuất khẩu nông sản hàng đầu", 
+    "Chủ chuỗi resort nghỉ dưỡng 5 sao"
+  ]
+};
+
+const DYNAMIC_JOBS_MOTHER = {
+  tier1: [
+    "Bán hàng rong vỉa hè", "Lao công dọn dẹp vệ sinh", "Công nhân may khu công nghiệp", 
+    "Công nhân da giày", "Thợ may vá tại nhà", "Phục vụ quán cơm bình dân", 
+    "Thu mua ve chai phế liệu", "Nội trợ chăm lo gia đình", "Trồng trọt chăn nuôi lợn", 
+    "Bán vé số dạo", "Nhân viên rửa bát quán ăn", "Giúp việc gia đình theo giờ", 
+    "Bán hoa quả dạo", "Công nhân phân loại rác", "Nhân viên đóng gói hàng hóa"
+  ],
+  tier2: [
+    "Giáo viên mầm non công lập", "Giáo viên tiểu học tư thục", "Kế toán viên doanh nghiệp nhỏ", 
+    "Nhân viên phòng giao dịch ngân hàng", "Bán hàng online quần áo", "Tiểu thương sạp chợ lẻ", 
+    "Tiếp tân thẩm mỹ viện nhỏ", "Nhân viên tư vấn bảo hiểm", "Thủ quỹ công ty", 
+    "Nhân viên chăm sóc khách hàng", "Nhân viên bán thuốc tây", "Trang điểm cô dâu tự do", 
+    "Nữ công gia chánh làm bánh bán", "Nhân viên hành chính văn phòng", "Quản lý tiệm giặt là"
+  ],
+  tier3: [
+    "Giảng viên đại học tư thục", "Bác sĩ khoa nhi bệnh viện quận", "Dược sĩ đại học chủ nhà thuốc", 
+    "Trưởng nhóm tuyển dụng nhân sự", "Biên dịch viên tiếng Anh chuyên nghiệp", "Kiểm toán viên EY", 
+    "Tiếp viên hàng không trưởng", "Nhà báo viết mảng kinh tế", "Nhà thiết kế thời trang local brand", 
+    "Kiến trúc sư thiết kế cảnh quan", "Quản lý spa chăm sóc sắc đẹp", "Chuyên viên truyền thông Marketing", 
+    "Chủ tiệm bánh ngọt nổi tiếng", "Chủ tiệm làm tóc & móng VIP", "Chuyên viên phân tích chứng khoán"
+  ],
+  tier4: [
+    "Giám đốc nhân sự (CHRO) tập đoàn", "Bác sĩ chuyên khoa thẩm mỹ", "Giám đốc tài chính (CFO) chuỗi siêu thị", 
+    "Phó giám đốc bệnh viện tư nhân", "CEO công ty quảng cáo truyền thông", "Đại lý phân phối mỹ phẩm độc quyền", 
+    "Điều hành chuỗi nhà hàng lẩu", "Kế toán trưởng tổng công ty", "Livestreamer bán hàng nổi tiếng", 
+    "KOL Tik Tok nổi tiếng", "Chủ thương hiệu trang sức đá quý", "Giám đốc vận hành studio game"
+  ],
+  tier5: [
+    "Phó Chủ tịch HĐQT tập đoàn bất động sản", "Thành viên HĐQT ngân hàng thương mại", 
+    "CEO công ty quảng cáo & sự kiện lớn", "Idol TikTok hàng đầu Việt Nam", "Quản lý thương hiệu & kênh YouTube lớn", 
+    "Nhà đầu tư chứng khoán chuyên nghiệp chuyên sỉ", "Chủ tịch Quỹ từ thiện Tập đoàn", 
+    "Chủ tịch chuỗi hệ thống giáo dục quốc tế", "Phu nhân tập đoàn danh tiếng", "Cổ đông lớn tập đoàn bán lẻ"
+  ]
+};
+
+const WEALTH_LEVELS = [
+  {
+    level: 1,
+    stars: 1,
+    name: "Hộ nghèo",
+    tier: "tier1",
+    familyWealthRange: [80000000, 150000000],
+    playerCashRange: [500000, 1000000],
+    residences: ["Nhà cấp 4 cũ dột nát", "Phòng trọ hộp diêm chật hẹp", "Nhà tạm bợ ven sông"],
+    statsMod: { happiness: -10, health: 5, intellect: 5, appearance: -10, prestige: -20, integrity: 20, relationships: 5 }
+  },
+  {
+    level: 2,
+    stars: 1,
+    name: "Cận nghèo / Nông dân",
+    tier: "tier1",
+    familyWealthRange: [150000000, 500000000],
+    playerCashRange: [5000000, 10000000],
+    residences: ["Nhà vườn nông thôn", "Nhà ngói đơn sơ miền quê", "Nhà cấp 4 vùng ven"],
+    statsMod: { happiness: -5, health: 15, intellect: 0, appearance: -10, prestige: -15, integrity: 20, relationships: 5 }
+  },
+  {
+    level: 3,
+    stars: 1,
+    name: "Gia đình Công nhân",
+    tier: "tier1",
+    familyWealthRange: [500000000, 1000000000],
+    playerCashRange: [5000000, 20000000],
+    residences: ["Nhà cấp 4 kiên cố", "Căn hộ chung cư nhà ở xã hội", "Nhà tập thể cũ"],
+    statsMod: { happiness: 5, health: 10, intellect: 5, appearance: -5, prestige: -10, integrity: 15, relationships: 10 }
+  },
+  {
+    level: 4,
+    stars: 2,
+    name: "Gia đình Tiểu thương bình dân",
+    tier: "tier2",
+    familyWealthRange: [1500000000, 4000000000],
+    playerCashRange: [50000000, 150000000],
+    residences: ["Nhà mặt tiền nhỏ kinh doanh", "Nhà trong ngõ hẻm xe máy", "Căn hộ chung cư giá rẻ"],
+    statsMod: { happiness: 5, health: 0, intellect: 5, appearance: 5, prestige: 5, integrity: 5, relationships: 20 }
+  },
+  {
+    level: 5,
+    stars: 2,
+    name: "Gia đình Giáo viên / Công chức",
+    tier: "tier2",
+    familyWealthRange: [4000000000, 8000000000],
+    playerCashRange: [80000000, 200000000],
+    residences: ["Nhà phố nhỏ trung tâm", "Căn hộ chung cư trung cấp", "Nhà ngõ rộng ô tô đỗ"],
+    statsMod: { happiness: 10, health: 5, intellect: 10, appearance: 0, prestige: 10, integrity: 15, relationships: 10 }
+  },
+  {
+    level: 6,
+    stars: 3,
+    name: "Gia đình Kỹ sư / Chuyên gia",
+    tier: "tier3",
+    familyWealthRange: [9000000000, 22000000000],
+    playerCashRange: [250000000, 400000000],
+    residences: ["Căn hộ chung cư cao cấp", "Nhà phố liên kề hiện đại", "Nhà mặt phố sầm uất nhỏ"],
+    statsMod: { happiness: 10, health: 5, intellect: 20, appearance: 5, prestige: 15, integrity: 10, relationships: 10 }
+  },
+  {
+    level: 7,
+    stars: 3,
+    name: "Gia đình Chủ cửa hàng / Doanh nghiệp nhỏ",
+    tier: "tier3",
+    familyWealthRange: [23000000000, 45000000000],
+    playerCashRange: [450000000, 900000000],
+    residences: ["Nhà mặt phố kinh doanh lớn", "Biệt thự song lập ven đô", "Căn hộ Penthouse nhỏ"],
+    statsMod: { happiness: 10, health: 0, intellect: 15, appearance: 10, prestige: 15, integrity: -5, relationships: 15 }
+  },
+  {
+    level: 8,
+    stars: 4,
+    name: "Gia đình Luật sư / Bác sĩ nổi tiếng",
+    tier: "tier4",
+    familyWealthRange: [48000000000, 90000000000],
+    playerCashRange: [600000000, 1500000000],
+    residences: ["Nhà phố cao cấp trung tâm Q.1", "Căn hộ Duplex sang trọng", "Biệt thự đơn lập VIP"],
+    statsMod: { happiness: 12, health: 5, intellect: 20, appearance: 10, prestige: 25, integrity: 10, relationships: 12 }
+  },
+  {
+    level: 9,
+    stars: 4,
+    name: "Gia đình Chủ nhà máy / Hãng game",
+    tier: "tier4",
+    familyWealthRange: [100000000000, 550000000000],
+    playerCashRange: [1200000000, 6000000000],
+    residences: ["Villa sân vườn rộng lớn", "Dinh thự kiểu Pháp", "Căn hộ Penthouse view sông Sài Gòn"],
+    statsMod: { happiness: 15, health: 5, intellect: 15, appearance: 12, prestige: 30, integrity: -10, relationships: 15 }
+  },
+  {
+    level: 10,
+    stars: 5,
+    name: "Gia đình Tài phiệt / Chủ tập đoàn",
+    tier: "tier5",
+    familyWealthRange: [600000000000, 25000000000000],
+    playerCashRange: [1500000000, 50000000000],
+    residences: ["Biệt phủ nguy nga rộng 1000m²", "Dinh thự ven sông Thảo Điền", "Lâu đài kiến trúc hoàng gia Pháp"],
+    statsMod: { happiness: 20, health: 5, intellect: -5, appearance: 15, prestige: 35, integrity: -20, relationships: 15 }
+  }
+];
+
+const INDUSTRY_COMPETITORS = {
+  "Công nghệ & Viễn thông": [
+    "Viettel Group", "FPT Corporation", "Vingroup", "CMC Corporation", "VNPT", "MobiFone", 
+    "VNG Corporation", "One Mount Group", "MISA", "Base.vn", "Sapo", "Haravan", "Cốc Cốc", 
+    "Be Group", "MoMo", "ZaloPay", "Sky Mavis", "TMA Solutions", "NashTech Vietnam", "Rikkeisoft", 
+    "KMS Technology", "Axon Active", "GMO-Z.com RUNSYSTEM", "GHTK Technology", "VCCorp", 
+    "Appota", "NextTech Group", "VTI Group", "Gapo"
+  ],
+  "Ngân hàng": [
+    "Vietcombank", "BIDV", "VietinBank", "Agribank", "Techcombank", "MB Bank", "ACB", 
+    "VPBank", "HDBank", "TPBank", "SHB", "Sacombank", "SeABank", "OCB", "Eximbank", 
+    "ABBank", "Nam A Bank", "LPBank", "PVcomBank", "VIB"
+  ],
+  "Bất động sản": [
+    "Vingroup", "Novaland", "Sun Group", "Ecopark", "BIM Group", "Khang Điền", "Nam Long", 
+    "Đất Xanh", "Phát Đạt", "Văn Phú Invest", "CEO Group", "Hải Phát", "Hưng Thịnh", 
+    "Masterise Homes", "Gamuda Land Việt Nam"
+  ],
+  "Sản xuất": [
+    "Hòa Phát", "Hoa Sen Group", "Tôn Đông Á", "VinFast", "THACO", "VEAM", "Viglacera", 
+    "Vicostone", "An Phát Holdings", "Nhựa Bình Minh", "Nhựa Tiền Phong"
+  ],
+  "Thực phẩm": [
+    "Masan Group", "Vinamilk", "TH True Milk", "Nutifood", "Acecook Việt Nam", "Vissan", 
+    "KIDO Group", "Dabaco", "PAN Group", "Minh Phú Seafood", "Vĩnh Hoàn", "Ba Huân"
+  ],
+  "Bán lẻ": [
+    "WinCommerce", "Thế Giới Di Động", "FPT Retail", "CellphoneS", "Hoàng Hà Mobile", 
+    "Điện Máy Chợ Lớn", "Nguyễn Kim", "Con Cưng", "KidsPlaza", "Pharmacity", "Long Châu", "An Khang"
+  ],
+  "Logistics": [
+    "Viettel Post", "Vietnam Post", "Giao Hàng Nhanh", "Giao Hàng Tiết Kiệm", "Ninja Van", 
+    "BEST Express", "J&T Express", "DHL Việt Nam", "FedEx Việt Nam", "UPS Việt Nam"
+  ],
+  "Hàng không": [
+    "Vietnam Airlines", "Vietjet Air", "Bamboo Airways", "Pacific Airlines", "Vasco"
+  ],
+  "Du lịch": [
+    "Saigontourist", "Vietravel", "Fiditour", "BestPrice", "Lux Travel DMC", "Flamingo Holdings"
+  ],
+  "Game": [
+    "VNGGames", "Sky Mavis", "Amanotes", "Falcon Game Studio", "iKame Global", "ABI Game Studio", "Onesoft"
+  ],
+  "Truyền thông": [
+    "VCCorp", "Yeah1", "DatVietVAC", "Galaxy Media", "POPS Worldwide", "Yeah1 Network"
+  ],
+  "Y tế": [
+    "Hoàn Mỹ", "Vinmec", "Tâm Anh", "FV Hospital", "Medlatec", "Thu Cúc"
+  ],
+  "Giáo dục": [
+    "Vinschool", "FPT Education", "Nguyễn Hoàng Group", "ILA", "Apollo English", "VUS", "YOLA", 
+    "IELTS Fighter", "The IELTS Workshop"
+  ]
+};
+
+function generateDynamicFamilyBackground() {
+  let rand = Math.random();
+  let level = 1;
+  if (rand < 0.10) level = 1;
+  else if (rand < 0.22) level = 2;
+  else if (rand < 0.35) level = 3;
+  else if (rand < 0.50) level = 4;
+  else if (rand < 0.65) level = 5;
+  else if (rand < 0.77) level = 6;
+  else if (rand < 0.87) level = 7;
+  else if (rand < 0.94) level = 8;
+  else if (rand < 0.98) level = 9;
+  else level = 10;
+
+  let config = WEALTH_LEVELS[level - 1];
+  let fJob = DYNAMIC_JOBS_FATHER[config.tier][Math.floor(Math.random() * DYNAMIC_JOBS_FATHER[config.tier].length)];
+  let mJob = DYNAMIC_JOBS_MOTHER[config.tier][Math.floor(Math.random() * DYNAMIC_JOBS_MOTHER[config.tier].length)];
+  
+  let familyWealth = Math.round(config.familyWealthRange[0] + Math.random() * (config.familyWealthRange[1] - config.familyWealthRange[0]));
+  let playerCash = Math.round(config.playerCashRange[0] + Math.random() * (config.playerCashRange[1] - config.playerCashRange[0]));
+  let residence = config.residences[Math.floor(Math.random() * config.residences.length)];
+  
+  let starStr = "⭐".repeat(config.stars);
+  let name = `Gia đình ${config.name} ${starStr}`;
+  let desc = `👨 Bố: ${fJob}\n👩 Mẹ: ${mJob}\n🏠 ${residence}\n💰 Tổng tài sản gia đình: ${formatWealth(familyWealth)}\n🎁 Quỹ cho bạn từ nhỏ: ${formatWealth(playerCash)}`;
+
+  return {
+    name: name,
+    desc: desc,
+    fatherJob: fJob,
+    motherJob: mJob,
+    residence: residence,
+    vehicles: [],
+    familyWealth: familyWealth,
+    cash: playerCash,
+    statsMod: config.statsMod
+  };
+}
+
+function getRandomFamilyBackground() {
+  if (Math.random() < 0.5) {
+    let preset = PRESET_FAMILY_BACKGROUNDS[Math.floor(Math.random() * PRESET_FAMILY_BACKGROUNDS.length)];
+    let copy = { ...preset };
+    let vehicleStr = copy.vehicles && copy.vehicles.length > 0 ? `\n🚗 ${copy.vehicles.join(', ')}` : "";
+    copy.desc = `👨 Bố: ${copy.fatherJob}\n👩 Mẹ: ${copy.motherJob}\n🏠 ${copy.residence}${vehicleStr}\n💰 Tổng tài sản gia đình: ${formatWealth(copy.familyWealth)}\n🎁 Tiền đứng tên bạn khi sinh: ${formatWealth(copy.cash)}`;
+    return copy;
+  } else {
+    return generateDynamicFamilyBackground();
+  }
+}
+
+const FAMILY_BACKGROUNDS = PRESET_FAMILY_BACKGROUNDS;
 
 const REAL_ESTATE_ITEMS = [
   // PHÂN KHÚC NHÀ Ở / CHUNG CƯ / BIỆT THỰ
@@ -160,14 +613,58 @@ const VEHICLE_DATABASE = [
 ];
 
 const LUXURY_ITEMS = [
-  { id: 'lux1', name: 'Đồng hồ hiệu Rolex Submariner', price: 350000000, prestigeMod: 15, desc: 'Biểu tượng của sự chuẩn xác và thành đạt.' },
-  { id: 'lux2', name: 'Đồng hồ hiệu Hublot Classic Fusion', price: 250000000, prestigeMod: 12, desc: 'Thời trang, trẻ trung mang phong cách thể thao.' },
-  { id: 'lux3', name: 'Đồng hồ Richard Mille triệu đô', price: 25000000000, prestigeMod: 85, desc: 'Chỉ dành cho giới siêu giàu và tài phiệt.' },
-  { id: 'lux4', name: 'Túi xách Hermès Birkin cao cấp', price: 600000000, prestigeMod: 20, desc: 'Đồ hiệu làm quà tặng cực tốt cho đối tác nữ hoặc vợ.' },
-  { id: 'lux5', name: 'Siêu sim số đẹp Lục quý mạng Viettel', price: 1200000000, prestigeMod: 25, desc: 'Khẳng định vị thế VIP trong mọi cuộc gọi.' },
-  { id: 'lux6', name: 'Bộ sưu tập cây sanh cổ thế độc', price: 2000000000, prestigeMod: 30, desc: 'Thú chơi cây cảnh nghệ thuật đậm chất đại gia.' },
-  { id: 'lux7', name: 'Thú cưng độc lạ Chó Bully VIP', price: 80000000, prestigeMod: 5, desc: 'Chú cún cơ bắp, cá tính.' },
-  { id: 'lux8', name: 'Thú cưng độc lạ Mèo Sphynx không lông', price: 120000000, prestigeMod: 8, desc: 'Giống mèo hoàng gia không lông cực kỳ độc lạ.' }
+  // ĐỒNG HỒ CAO CẤP
+  { id: 'lux_rolex_sub', name: 'Đồng hồ Rolex Submariner', price: 450000000, prestigeMod: 15, desc: 'Biểu tượng lịch lãm và thành đạt.' },
+  { id: 'lux_rolex_day', name: 'Đồng hồ Rolex Daytona', price: 950000000, prestigeMod: 22, desc: 'Đồng hồ bấm giờ thể thao huyền thoại.' },
+  { id: 'lux_rolex_gmt', name: 'Đồng hồ Rolex GMT Master II', price: 650000000, prestigeMod: 18, desc: 'Thiết kế vành Pepsi độc đáo.' },
+  { id: 'lux_patek_naut', name: 'Đồng hồ Patek Philippe Nautilus', price: 3200000000, prestigeMod: 45, desc: 'Tuyệt tác thép cao cấp sang trọng nhất.' },
+  { id: 'lux_patek_aqua', name: 'Đồng hồ Patek Philippe Aquanaut', price: 2100000000, prestigeMod: 38, desc: 'Hiện đại, cá tính và thể thao.' },
+  { id: 'lux_ap_oak', name: 'Đồng hồ Audemars Piguet Royal Oak', price: 1800000000, prestigeMod: 35, desc: 'Thiết kế bát giác kinh điển.' },
+  { id: 'lux_rm_rm011', name: 'Đồng hồ Richard Mille RM011', price: 6500000000, prestigeMod: 65, desc: 'Kỹ nghệ chế tác hàng không vũ trụ.' },
+  { id: 'lux_rm_rm67', name: 'Đồng hồ Richard Mille RM67', price: 4800000000, prestigeMod: 55, desc: 'Thiết kế siêu mỏng nhẹ thời thượng.' },
+  { id: 'lux_hublot_bb', name: 'Đồng hồ Hublot Big Bang', price: 380000000, prestigeMod: 12, desc: 'Phong cách fusion năng động, trẻ trung.' },
+  
+  // TRANG SỨC & ĐÁ QUÝ
+  { id: 'lux_jwl_diamond_ring', name: 'Nhẫn kim cương Doji 1.2 carat', price: 350000000, prestigeMod: 14, desc: 'Lấp lánh sang trọng.' },
+  { id: 'lux_jwl_diamond_neck', name: 'Dây chuyền kim cương PNJ', price: 850000000, prestigeMod: 20, desc: 'Chế tác tinh xảo, quý phái.' },
+  { id: 'lux_jwl_gold_set', name: 'Bộ trang sức vàng ta 24K', price: 220000000, prestigeMod: 10, desc: 'Vàng ròng truyền thống Việt Nam.' },
+  { id: 'lux_jwl_ruby', name: 'Nhẫn đá Ruby tự nhiên', price: 150000000, prestigeMod: 8, desc: 'Đá hồng ngọc quý hiếm.' },
+  { id: 'lux_jwl_sapphire', name: 'Lắc tay đá Sapphire xanh', price: 180000000, prestigeMod: 9, desc: 'Đá lam ngọc thanh nhã.' },
+  { id: 'lux_jwl_emerald', name: 'Mặt dây chuyền Emerald bảo ngọc', price: 280000000, prestigeMod: 12, desc: 'Đá ngọc lục bảo rực rỡ.' },
+  
+  // HÀNG HIỆU & THỜI TRANG
+  { id: 'lux_lv_bag', name: 'Túi xách Louis Vuitton Keepall', price: 85000000, prestigeMod: 4, desc: 'Hàng hiệu thời thượng.' },
+  { id: 'lux_dior_suit', name: 'Bộ Suit cao cấp Dior Men', price: 180000000, prestigeMod: 8, desc: 'Lịch lãm mọi sự kiện.' },
+  { id: 'lux_gucci_jacket', name: 'Áo khoác da cá sấu Gucci', price: 250000000, prestigeMod: 10, desc: 'Khẳng định đẳng cấp.' },
+  { id: 'lux_chanel_bag', name: 'Túi xách Chanel Classic Flap', price: 320000000, prestigeMod: 15, desc: 'Món quà ao ước của mọi phu nhân.' },
+  { id: 'lux_hermes_birkin', name: 'Túi xách Hermès Birkin 30', price: 750000000, prestigeMod: 25, desc: 'Đỉnh cao xa xỉ phẩm thế giới.' },
+  { id: 'lux_prada_coat', name: 'Áo măng tô dạ Prada', price: 120000000, prestigeMod: 6, desc: 'Phong cách tối giản tinh tế.' },
+  { id: 'lux_bal_sneaker', name: 'Giày thể thao Balenciaga limited', price: 45000000, prestigeMod: 2, desc: 'Đột phá thời trang đường phố.' }
+];
+
+const ULTRA_RICH_ITEMS = [
+  { id: 'ur_cessna', name: 'Máy bay Cessna 172 Skyhawk', price: 15000000000, maintenance: 600000000, prestigeMod: 45, minAge: 18, desc: "Máy bay cánh bằng cá nhân nhỏ gọn." },
+  { id: 'ur_g650', name: 'Chuyên cơ siêu sang Gulfstream G650', price: 145000000000, maintenance: 4500000000, prestigeMod: 95, minAge: 21, desc: "Phi cơ siêu sang tốt nhất cho giới tài phiệt." },
+  { id: 'ur_global7500', name: 'Siêu chuyên cơ Bombardier Global 7500', price: 180000000000, maintenance: 6000000000, prestigeMod: 100, minAge: 21, desc: "Chuyên cơ doanh nhân tầm xa lớn nhất." },
+  { id: 'ur_bbj', name: 'Boeing Business Jet (BBJ) siêu khủng', price: 280000000000, maintenance: 12000000000, prestigeMod: 100, minAge: 25, desc: "Khách sạn bay di động siêu đắt đỏ." },
+  
+  { id: 'ur_bell505', name: 'Trực thăng Bell 505 Jet Ranger X', price: 32000000000, maintenance: 1200000000, prestigeMod: 60, minAge: 18, desc: "Trực thăng đa năng tiện di chuyển nhanh." },
+  { id: 'ur_bell429', name: 'Trực thăng hạng sang Bell 429', price: 78000000000, maintenance: 2500000000, prestigeMod: 80, minAge: 18, desc: "Dòng trực thăng động cơ kép êm ái." },
+  { id: 'ur_h145', name: 'Trực thăng siêu VIP Airbus H145', price: 110000000000, maintenance: 3500000000, prestigeMod: 88, minAge: 18, desc: "Lựa chọn của các nguyên thủ và đại gia lớn." },
+  
+  { id: 'ur_azimut', name: 'Du thuyền thể thao Azimut S8', price: 65000000000, maintenance: 2000000000, prestigeMod: 75, minAge: 18, desc: "Du thuyền Ý thiết kế carbon thể thao." },
+  { id: 'ur_princess', name: 'Du thuyền Princess Y85 sang trọng', price: 120000000000, maintenance: 4000000000, prestigeMod: 85, minAge: 18, desc: "Hãng du thuyền hoàng gia Anh sang trọng." },
+  { id: 'ur_sunseeker', name: 'Du thuyền Sunseeker Predator 74', price: 95000000000, maintenance: 3200000000, prestigeMod: 80, minAge: 18, desc: "Mạnh mẽ và phong cách từ Vương quốc Anh." },
+  { id: 'ur_benetti', name: 'Siêu du thuyền Benetti Oasis 40M', price: 380000000000, maintenance: 10000000000, prestigeMod: 98, minAge: 21, desc: "Biệt thự nổi sang trọng bậc nhất thế giới." },
+  { id: 'ur_lurssen', name: 'Siêu du thuyền khổng lồ Lürssen 100M', price: 1200000000000, maintenance: 45000000000, prestigeMod: 100, minAge: 21, desc: "Lâu đài di động đại dương cho tỷ phú đô-la." }
+];
+
+const COLLECTIBLE_ITEMS = [
+  { id: 'col_painting_bui', name: 'Bức tranh sơn dầu phố cổ Bùi Xuân Phái', price: 5000000000, prestigeMod: 25, desc: "Tác phẩm mỹ thuật độc bản có giá trị nghệ thuật cao." },
+  { id: 'col_vase_chu', name: 'Cổ vật bình gốm Chu Đậu cổ thế kỷ 15', price: 2000000000, prestigeMod: 18, desc: "Bình gốm thời Lý-Trần được bảo tồn nguyên vẹn." },
+  { id: 'col_coin_kd', name: 'Đồng tiền vàng Khải Định Thông Bảo cổ', price: 300000000, prestigeMod: 8, desc: "Cổ tiền vàng đúc triều Nguyễn cực kỳ hiếm gặp." },
+  { id: 'col_stamp_indochina', name: 'Bộ sưu tập tem cổ Đông Dương quý hiếm', price: 150000000, prestigeMod: 5, desc: "Tem thư bưu chính thời Pháp thuộc cực kỳ giá trị." },
+  { id: 'col_car_classic_sl', name: 'Xe cổ Mercedes-Benz 190SL (1955)', price: 12000000000, prestigeMod: 40, desc: "Dòng roadster mui trần cổ điển đỉnh cao sưu tầm." }
 ];
 
 const ACADEMIC_TITLES = [
@@ -569,4 +1066,112 @@ const ACHIEVEMENT_LIST = [
   { id:'ach_lottery', name:'🎰 Vận May Vietlott', desc:'Trúng xổ số Vietlott ít nhất một lần.', check:(c,s)=>c.wonLottery===true, reward:{happiness:15} },
   { id:'ach_philanthropist', name:'❤️ Nhà Từ Thiện', desc:'Tổng quyên góp từ thiện vượt 100 triệu.', check:(c,s)=>(c.totalDonated||0)>=100000000, reward:{integrity:20, prestige:20, happiness:15} },
   { id:'ach_travel', name:'✈️ Đi Đây Đi Đó', desc:'Du lịch nước ngoài ít nhất 3 lần.', check:(c,s)=>(c.overseasTrips||0)>=3, reward:{happiness:15, intellect:10} }
+];
+
+const BANK_LIST = [
+  { name: "Agribank", group: "Big4", prestige: 5, baseRate: 0.058, maxLimit: 500000000000, difficulty: "Khó" },
+  { name: "Vietcombank", group: "Big4", prestige: 5, baseRate: 0.055, maxLimit: 1000000000000, difficulty: "Rất khó" },
+  { name: "BIDV", group: "Big4", prestige: 5, baseRate: 0.057, maxLimit: 800000000000, difficulty: "Khó" },
+  { name: "VietinBank", group: "Big4", prestige: 5, baseRate: 0.056, maxLimit: 800000000000, difficulty: "Khó" },
+  { name: "Techcombank", group: "TMCP", prestige: 4, baseRate: 0.063, maxLimit: 700000000000, difficulty: "Trung bình" },
+  { name: "MB Bank", group: "TMCP", prestige: 4, baseRate: 0.062, maxLimit: 600000000000, difficulty: "Trung bình" },
+  { name: "ACB", group: "TMCP", prestige: 4, baseRate: 0.064, maxLimit: 500000000000, difficulty: "Trung bình" },
+  { name: "VPBank", group: "TMCP", prestige: 3, baseRate: 0.089, maxLimit: 500000000000, difficulty: "Dễ" },
+  { name: "TPBank", group: "TMCP", prestige: 3, baseRate: 0.076, maxLimit: 300000000000, difficulty: "Dễ" },
+  { name: "HDBank", group: "TMCP", prestige: 3, baseRate: 0.071, maxLimit: 300000000000, difficulty: "Dễ" },
+  { name: "SHB", group: "TMCP", prestige: 3, baseRate: 0.074, maxLimit: 250000000000, difficulty: "Dễ" },
+  { name: "Sacombank", group: "TMCP", prestige: 4, baseRate: 0.069, maxLimit: 400000000000, difficulty: "Trung bình" },
+  { name: "VIB", group: "TMCP", prestige: 4, baseRate: 0.068, maxLimit: 350000000000, difficulty: "Trung bình" },
+  { name: "OCB", group: "TMCP", prestige: 3, baseRate: 0.073, maxLimit: 200000000000, difficulty: "Dễ" },
+  { name: "LPBank", group: "TMCP", prestige: 3, baseRate: 0.075, maxLimit: 200000000000, difficulty: "Dễ" },
+  { name: "SeABank", group: "TMCP", prestige: 3, baseRate: 0.072, maxLimit: 180000000000, difficulty: "Dễ" },
+  { name: "Eximbank", group: "TMCP", prestige: 3, baseRate: 0.070, maxLimit: 220000000000, difficulty: "Trung bình" },
+  { name: "ABBank", group: "TMCP", prestige: 3, baseRate: 0.077, maxLimit: 150000000000, difficulty: "Dễ" },
+  { name: "PVcomBank", group: "TMCP", prestige: 3, baseRate: 0.078, maxLimit: 150000000000, difficulty: "Dễ" },
+  { name: "Bac A Bank", group: "TMCP", prestige: 3, baseRate: 0.079, maxLimit: 140000000000, difficulty: "Dễ" },
+  { name: "KienlongBank", group: "TMCP", prestige: 3, baseRate: 0.080, maxLimit: 120000000000, difficulty: "Dễ" },
+  { name: "VietBank", group: "TMCP", prestige: 3, baseRate: 0.081, maxLimit: 130000000000, difficulty: "Dễ" },
+  { name: "BaoViet Bank", group: "TMCP", prestige: 3, baseRate: 0.076, maxLimit: 140000000000, difficulty: "Dễ" },
+  { name: "OceanBank", group: "TMCP", prestige: 3, baseRate: 0.075, maxLimit: 120000000000, difficulty: "Dễ" },
+  { name: "GPBank", group: "TMCP", prestige: 3, baseRate: 0.078, maxLimit: 100000000000, difficulty: "Dễ" },
+  { name: "VietABank", group: "TMCP", prestige: 3, baseRate: 0.077, maxLimit: 110000000000, difficulty: "Dễ" },
+  { name: "NCB", group: "TMCP", prestige: 3, baseRate: 0.082, maxLimit: 120000000000, difficulty: "Dễ" },
+  { name: "Nam A Bank", group: "TMCP", prestige: 3, baseRate: 0.074, maxLimit: 160000000000, difficulty: "Dễ" }
+];
+
+const SAVINGS_RATES_BASE = {
+  0: 0.002,  // Không kỳ hạn
+  1: 0.032,  // 1 tháng
+  2: 0.034,  // 2 tháng
+  3: 0.038,  // 3 tháng
+  6: 0.048,  // 6 tháng
+  9: 0.052,  // 9 tháng
+  12: 0.058, // 12 tháng
+  18: 0.060, // 18 tháng
+  24: 0.062, // 24 tháng
+  36: 0.063, // 36 tháng
+  60: 0.065  // 60 tháng
+};
+
+const BRANDS_LIST = [
+  // --- CÔNG NGHỆ (Technology) ---
+  "Apple", "Samsung", "ASUS", "Dell", "HP", "Lenovo", "Acer", "MSI", "Intel", "AMD", "NVIDIA", 
+  "Canon", "Sony", "DJI", "GoPro", "Anker", "Ugreen", "Baseus", "Logitech", "Razer", "SteelSeries", 
+  "Corsair", "TP-Link", "Xiaomi", "Huawei", "realme", "OPPO", "vivo", "Honor", "OnePlus", "Nothing",
+  "Keychron", "Akko", "Kingston", "SanDisk", "Western Digital", "Seagate", "Gigabyte", "Sennheiser", 
+  "JBL", "Marshall", "Bose", "Audio-Technica", "Edifier", "Pioneer", "Panasonic", "Toshiba", "Sharp", 
+  "LG", "Philips", "Nintendo", "PlayStation", "Xbox", "Garmin", "Fitbit", "Amazfit", "Brother", 
+  "Epson", "Linksys", "D-Link", "Sandisk", "Crucial", "Dyson", "Tefal", "BlueStone", "Lock&Lock",
+  
+  // --- XE CỘ (Vehicles) ---
+  "Toyota", "Honda", "Mazda", "Ford", "BMW", "Mercedes-Benz", "Audi", "Porsche", "VinFast", "Tesla", 
+  "Hyundai", "Kia", "Mitsubishi", "Isuzu", "Yamaha", "Suzuki", "Chevrolet", "Nissan", "Subaru", "Lexus", 
+  "Volvo", "Land Rover", "Jaguar", "Maserati", "Ferrari", "Lamborghini", "Ducati", "Kawasaki", "Harley-Davidson", 
+  "Vespa", "Rolls-Royce", "Bentley", "Aston Martin", "McLaren", "Mini Cooper", "Peugeot", "Volkswagen",
+  
+  // --- ĐỒ ĂN & THỨC UỐNG (Food & Beverage) ---
+  "McDonald's", "KFC", "Lotteria", "Jollibee", "Pizza Hut", "Highlands Coffee", "Phúc Long", "Starbucks", 
+  "Trung Nguyên", "The Coffee House", "Katinat", "Koi Thé", "Gong Cha", "Tocotoco", "Mixue", "Pepsi", 
+  "Coca-Cola", "Red Bull", "Monster Energy", "Tiger Beer", "Heineken", "Hanoi Beer", "Saigon Beer", "Vinamilk", 
+  "TH True Milk", "Nestlé", "Masan", "Chinsu", "Hảo Hảo", "Omachi", "Kokomi", "Kinh Đô", "Oreo", "KitKat", 
+  "Lay's", "Pringles", "Lotte", "Orion", "Gery", "Oishi", "Ajinomoto", "Meizan", "Simply", "Neptune",
+  "Dutch Lady", "Milo", "Ovaltin", "Sting", "C2", "Trà Xanh Không Độ", "Dr Thanh", "Number 1", "Strongbow",
+  
+  // --- NGÂN HÀNG & TÀI CHÍNH (Banks & Finance) ---
+  "Vietcombank", "BIDV", "MB Bank", "Techcombank", "VPBank", "ACB", "Sacombank", "HDBank", "VietinBank", 
+  "TPBank", "SHB", "VIB", "OCB", "LPBank", "SeABank", "Eximbank", "ABBank", "PVcomBank", "OceanBank", "GPBank", 
+  "NCB", "Nam A Bank", "MoMo", "ZaloPay", "Viettel Money", "VNPT Money", "ShopeePay", "Moca", "VNPAY",
+  "Standard Chartered", "HSBC", "Shinhan Bank", "KBank", "UOB", "CitiBank", "Manulife", "Prudential", 
+  "Dai-ichi Life", "AIA", "Chubb Life", "Bảo Việt", "PTI", "PVI", "VBI", "BIC",
+  
+  // --- THƯƠNG MẠI ĐIỆN TỬ & MUA SẮM (E-commerce & Shopping) ---
+  "Shopee", "Lazada", "Tiki", "TikTok Shop", "Sendo", "Amazon", "AliExpress", "Taobao", "eBay", "Alibaba", 
+  "Thế Giới Di Động", "Điện Máy Xanh", "FPT Shop", "CellphoneS", "Hoang Ha Mobile", "GearVN", "Phong Vũ", 
+  "An Phát Computer", "Vua Nệm", "Con Cưng", "Kids Plaza", "Bibomart", "Hasaki", "Guardian", "Watsons", 
+  "Lotte Mart", "Aeon Mall", "WinMart", "Co.opmart", "Bach Hoa Xanh", "Mega Market", "Big C", "Go!", 
+  "Circle K", "FamilyMart", "GS25", "7-Eleven", "B's Mart", "Ministop", "Juno", "Vascara",
+  
+  // --- THỜI TRANG & MỸ PHẨM (Fashion & Beauty) ---
+  "Nike", "Adidas", "Puma", "Reebok", "Fila", "Converse", "Vans", "Uniqlo", "Zara", "H&M", "Mango", 
+  "Charles & Keith", "Pedro", "Biti's", "Coolmate", "Routine", "Canifa", "Yody", "Shiseido", "Laneige", 
+  "Innisfree", "L'Oreal", "Maybelline", "Estee Lauder", "Kiehl's", "Clinique", "Cocoon", "Lemonade", 
+  "M.O.I Cosmetics", "Nivea", "Pond's", "Vaseline", "Sunsilk", "Clear", "Pantene", "Head & Shoulders", 
+  "Lifebuoy", "Enchanteur", "Romano", "X-Men", "P/S", "Colgate", "CloseUp", "Sensodyne", "Dior", 
+  "Chanel", "Gucci", "Louis Vuitton", "Hermes", "Prada", "Versace", "Armani", "Calvin Klein", "Tommy Hilfiger",
+  
+  // --- GIẢI TRÍ & DỊCH VỤ (Entertainment & Services) ---
+  "Netflix", "Spotify", "CGV", "Lotte Cinema", "Galaxy Cinema", "BHD Star", "VieON", "FPT Play", 
+  "Galaxy Play", "Zing MP3", "NhacCuaTui", "Grab", "Gojek", "Be", "Xanh SM", "Vinasun", "Mai Linh", 
+  "Traveloka", "Agoda", "Booking.com", "TripAdvisor", "Klook", "VnExpress", "Kênh 14", "CafeF", 
+  "GenK", "Tinhte", "Spiderum", "BeatVN", "Schannnel", "VTV", "HTV", "SCTV", "Truyền hình Vĩnh Long",
+  "Tiktok", "Facebook", "Instagram", "Threads", "Twitter", "Telegram", "Zalo", "Viber"
+];
+
+const FIXED_INCOME_PRODUCTS = [
+  { id: "cd", name: "Chứng chỉ tiền gửi (CD)", type: "cd", rate: 0.065, termMonths: 12, riskStars: 1 },
+  { id: "gov_bond", name: "Trái phiếu Chính phủ", type: "gov_bond", rate: 0.050, termMonths: 36, riskStars: 1 },
+  { id: "corp_bond", name: "Trái phiếu Doanh nghiệp", type: "corp_bond", rate: 0.085, termMonths: 24, riskStars: 3 },
+  { id: "money_market", name: "Quỹ thị trường tiền tệ", type: "open_fund", rate: 0.055, termMonths: 6, riskStars: 2 },
+  { id: "bond_fund", name: "Quỹ mở Trái phiếu", type: "open_fund", rate: 0.070, termMonths: 12, riskStars: 2 },
+  { id: "etf_bond", name: "Quỹ ETF Trái phiếu", type: "etf", rate: 0.075, termMonths: 18, riskStars: 2 }
 ];

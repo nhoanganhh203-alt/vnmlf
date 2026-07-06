@@ -404,25 +404,30 @@ function triggerAnnualEvent() {
           {
             text: "Đăng ký thi Trường Chuyên cấp Tỉnh (Yêu cầu Trí tuệ >65%)",
             action: () => {
+              let schools = getHighSchoolsForProvince(char.province);
               if (char.stats.intellect > 65) {
-                char.education = "Học sinh THPT Chuyên";
-                char.job = "Học sinh lớp 10 (THPT Chuyên)";
+                let chuyenSchool = schools.find(s => s.type === 'chuyen') || { name: `THPT Chuyên ${char.province}` };
+                char.education = chuyenSchool.name;
+                char.job = `Học sinh lớp 10 (${chuyenSchool.name})`;
                 char.stats.prestige = Math.min(100, char.stats.prestige + 25);
-                addLog("Xuất sắc đỗ vào trường THPT chuyên danh giá tỉnh nhà!", 'ACHIEVEMENT');
+                addLog(`Xuất sắc đỗ vào trường ${chuyenSchool.name} danh giá tỉnh nhà!`, 'ACHIEVEMENT');
               } else {
-                char.education = "Học sinh THPT Công lập";
-                char.job = "Học sinh lớp 10 (THPT Công lập)";
-                addLog("Thi trượt trường chuyên, chuyển sang học trường công lập thường.");
+                let publicSchool = schools.find(s => s.type === 'public') || { name: `THPT Công lập ${char.province}` };
+                char.education = publicSchool.name;
+                char.job = `Học sinh lớp 10 (${publicSchool.name})`;
+                addLog(`Thi trượt trường chuyên, chuyển sang học trường ${publicSchool.name}.`);
               }
             }
           },
           {
             text: "Học trường tư gần nhà cho nhẹ nhàng (+15 Hạnh phúc)",
             action: () => {
-              char.education = "Học sinh THPT thường";
-              char.job = "Học sinh lớp 10 (THPT thường)";
+              let schools = getHighSchoolsForProvince(char.province);
+              let regularSchool = schools.find(s => s.type === 'private') || { name: `THPT Tư thục ${char.province}` };
+              char.education = regularSchool.name;
+              char.job = `Học sinh lớp 10 (${regularSchool.name})`;
               char.stats.happiness = Math.min(100, char.stats.happiness + 15);
-              addLog("Học trường thường để có thời gian học thêm nhẹ nhàng.");
+              addLog(`Học trường ${regularSchool.name} để có thời gian học thêm nhẹ nhàng.`);
             }
           }
         ]
@@ -493,7 +498,8 @@ function triggerAnnualEvent() {
         {
           text: "Nộp hồ sơ Học viện An ninh nhân dân (Liêm chính >75% hoặc Gia thế chính trị)",
           action: () => {
-            let pass = char.stats.integrity > 75 || (char.familyBg.name === "Gia đình chính trị");
+            let isPolitical = char.familyBg && (char.familyBg.name.includes("chính trị") || char.familyBg.name.includes("Công an") || char.familyBg.name.includes("Quân đội"));
+            let pass = char.stats.integrity > 75 || isPolitical;
             if (pass) {
               char.education = "Học viện An ninh";
               char.job = "Cơ động tập sự";

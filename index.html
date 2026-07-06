@@ -64,6 +64,14 @@
         </select>
       </div>
 
+      <div class="form-group">
+        <label for="char-family-bg">Chọn gia cảnh xuất thân</label>
+        <select id="char-family-bg" class="form-select">
+          <option value="random">Đầu thai ngẫu nhiên (Ngẫu nhiên hoàn toàn)</option>
+          <!-- Populated by JS -->
+        </select>
+      </div>
+
       <div style="margin-top: 30px;" class="start-btn-group">
         <button class="btn-primary" onclick="startGame(false)">
           BẮT ĐẦU CUỘC ĐỜI MỚI
@@ -79,9 +87,14 @@
        3. MAIN PLAYING GAME SCREEN
        ========================================== -->
   <div id="main-screen" class="screen">
-    <header class="game-header">
-      <div class="game-header-title">ĐỜI SỐNG VIỆT</div>
-      <div class="header-finance-row">
+    <header class="game-header" style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+      <div class="game-header-title" style="flex: 1; text-align: left;">ĐỜI SỐNG VIỆT</div>
+      <div style="flex: 2; display: flex; justify-content: center; align-items: center;">
+        <button class="btn-mini" style="background: rgba(6, 182, 212, 0.12); border: 1px solid rgba(6, 182, 212, 0.25); color: #22d3ee; padding: 4px 10px; border-radius: 12px; font-size: 0.65rem; cursor: pointer; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 700; text-align: center; box-shadow: 0 0 6px rgba(6,182,212,0.08); transition: all 0.2s;" onclick="openCitizenIDCard()">
+          📑 NHẤN VÀO ĐÂY ĐỂ XEM HỒ SƠ CCCD & CÁN BỘ CHI TIẾT CỦA CÔNG DÂN
+        </button>
+      </div>
+      <div class="header-finance-row" style="flex: 1; display: flex; justify-content: flex-end; gap: 15px;">
         <div class="cash-display">
           💵 <span id="cash-value">0</span> đ
         </div>
@@ -238,8 +251,10 @@
 
       <!-- Cột Phải: Tabs -->
       <aside class="right-sidebar">
-        <div class="sidebar-tabs" style="flex-wrap:wrap;gap:2px;">
+        <div class="sidebar-tabs">
           <button class="sidebar-tab-btn active" id="tab-btn-assets" onclick="switchSidebarTab('assets')">💼 Tài chính</button>
+          <button class="sidebar-tab-btn" id="tab-btn-my-assets" onclick="switchSidebarTab('my-assets')">🏦 Kho Tài Sản</button>
+          <button class="sidebar-tab-btn" id="tab-btn-bank" onclick="switchSidebarTab('bank')">🏦 Ngân hàng</button>
           <button class="sidebar-tab-btn" id="tab-btn-family" onclick="switchSidebarTab('family')">👪 Gia đình</button>
           <button class="sidebar-tab-btn" id="tab-btn-activities" onclick="switchSidebarTab('activities')">🎭 Hoạt động</button>
           <button class="sidebar-tab-btn" id="tab-btn-skills" onclick="switchSidebarTab('skills')">🎯 Kỹ năng</button>
@@ -338,14 +353,327 @@
           </div>
         </div>
 
+        <!-- TAB 1.2: KHO TÀI SẢN CHI TIẾT (Asset Portfolio) -->
+        <div id="tab-my-assets" class="tab-content-panel">
+          <!-- Phân tích tổng tài sản ròng -->
+          <div class="right-panel-card glass-panel">
+            <div class="panel-section-title" style="color:var(--color-prestige);">📊 Bảng Phân Tích Tài Sản Ròng</div>
+            <div style="display:flex; flex-direction:column; gap:6px; font-size:0.75rem; line-height:1.4;">
+              <div style="display:flex; justify-content:space-between; border-bottom:1px solid var(--border-light); padding-bottom:4px;">
+                <span>💵 Tiền mặt:</span>
+                <strong style="color:#fff;" id="portfolio-cash">0 đ</strong>
+              </div>
+              <div style="display:flex; justify-content:space-between; border-bottom:1px solid var(--border-light); padding-bottom:4px;">
+                <span>🏦 Tiền gửi tiết kiệm:</span>
+                <strong style="color:#3b82f6;" id="portfolio-savings">0 đ</strong>
+              </div>
+              <div style="display:flex; justify-content:space-between; border-bottom:1px solid var(--border-light); padding-bottom:4px;">
+                <span>🏠 Bất động sản:</span>
+                <strong style="color:#f59e0b;" id="portfolio-realestate">0 đ</strong>
+              </div>
+              <div style="display:flex; justify-content:space-between; border-bottom:1px solid var(--border-light); padding-bottom:4px;">
+                <span>🏍️ Phương tiện:</span>
+                <strong style="color:#10b981;" id="portfolio-vehicles">0 đ</strong>
+              </div>
+              <div style="display:flex; justify-content:space-between; border-bottom:1px solid var(--border-light); padding-bottom:4px;">
+                <span>🏢 Doanh nghiệp sở hữu:</span>
+                <strong style="color:#a855f7;" id="portfolio-companies">0 đ</strong>
+              </div>
+              <div style="display:flex; justify-content:space-between; border-bottom:1px solid var(--border-light); padding-bottom:4px;">
+                <span>📈 Cổ phiếu niêm yết:</span>
+                <strong style="color:#eab308;" id="portfolio-stocks">0 đ</strong>
+              </div>
+              <div style="display:flex; justify-content:space-between; border-bottom:1px solid var(--border-light); padding-bottom:4px;">
+                <span>🪙 Vàng SJC:</span>
+                <strong style="color:#fbbf24;" id="portfolio-gold">0 đ</strong>
+              </div>
+              <div style="display:flex; justify-content:space-between; border-bottom:1px solid var(--border-light); padding-bottom:4px;">
+                <span>💵 Ngoại tệ (USD/EUR...):</span>
+                <strong style="color:#10b981;" id="portfolio-forex">0 đ</strong>
+              </div>
+              <div style="display:flex; justify-content:space-between; border-bottom:1px solid var(--border-light); padding-bottom:4px;">
+                <span>📜 Trái phiếu & CD:</span>
+                <strong style="color:#22d3ee;" id="portfolio-bonds">0 đ</strong>
+              </div>
+              <div style="display:flex; justify-content:space-between; margin-top:5px; font-size:0.85rem; background:rgba(6,182,212,0.1); padding:8px; border-radius:4px; border:1px solid rgba(6,182,212,0.2);">
+                <span style="font-weight:700; color:#22d3ee;">💎 Tổng tài sản ròng:</span>
+                <strong style="color:#fff;" id="portfolio-networth">0 đ</strong>
+              </div>
+            </div>
+          </div>
+
+          <!-- Mua vàng & ngoại tệ & cổ vật nhanh -->
+          <div class="right-panel-card glass-panel" style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+            <button class="btn-primary" style="margin:0; font-size:0.75rem; padding:6px;" onclick="openBuyGoldForexModal('gold')">🪙 Mua Vàng SJC</button>
+            <button class="btn-primary" style="margin:0; font-size:0.75rem; padding:6px; background:#10b981;" onclick="openBuyGoldForexModal('usd')">💵 Mua Ngoại tệ (USD)</button>
+            <button class="btn-primary" style="margin:0; font-size:0.75rem; padding:6px; background:#f59e0b; grid-column:span 2;" onclick="openGenericMarketPopup('collectibles')">🎨 Sàn Sưu tầm cổ vật / Xe cổ</button>
+          </div>
+
+          <!-- PHÂN KHÚC CHI TIẾT TỪNG NHÓM TÀI SẢN -->
+          <div class="right-panel-card glass-panel">
+            <div class="panel-section-title">🏍️ Phương Tiện Xe Cộ</div>
+            <div id="port-list-vehicles" style="display:flex; flex-direction:column; gap:4px;"></div>
+          </div>
+
+          <div class="right-panel-card glass-panel">
+            <div class="panel-section-title">🏠 Bất Động Sản</div>
+            <div id="port-list-realestate" style="display:flex; flex-direction:column; gap:4px;"></div>
+          </div>
+
+          <div class="right-panel-card glass-panel">
+            <div class="panel-section-title">🏢 Doanh Nghiệp Sở Hữu</div>
+            <div id="port-list-companies" style="display:flex; flex-direction:column; gap:4px;"></div>
+          </div>
+
+          <div class="right-panel-card glass-panel">
+            <div class="panel-section-title">📈 Danh Mục Cổ Phiếu</div>
+            <div id="port-list-stocks" style="display:flex; flex-direction:column; gap:4px;"></div>
+          </div>
+
+          <div class="right-panel-card glass-panel">
+            <div class="panel-section-title">🪙 Vàng SJC & Ngoại Tệ</div>
+            <div id="port-list-gold-forex" style="display:flex; flex-direction:column; gap:4px;"></div>
+          </div>
+
+          <div class="right-panel-card glass-panel">
+            <div class="panel-section-title">📜 Trái Phiếu & Chứng Chỉ Tiền Gửi</div>
+            <div id="port-list-bonds" style="display:flex; flex-direction:column; gap:4px;"></div>
+          </div>
+
+          <div class="right-panel-card glass-panel">
+            <div class="panel-section-title">🏦 Tiền Gửi Tiết Kiệm</div>
+            <div id="port-list-savings" style="display:flex; flex-direction:column; gap:4px;"></div>
+          </div>
+
+          <div class="right-panel-card glass-panel">
+            <div class="panel-section-title">💎 Vật Phẩm Xa Xỉ</div>
+            <div id="port-list-luxury" style="display:flex; flex-direction:column; gap:4px;"></div>
+          </div>
+
+          <div class="right-panel-card glass-panel">
+            <div class="panel-section-title">✈️ Tài Sản Siêu Giàu (Yachts / Jets)</div>
+            <div id="port-list-ultrarich" style="display:flex; flex-direction:column; gap:4px;"></div>
+          </div>
+
+          <div class="right-panel-card glass-panel">
+            <div class="panel-section-title">🎨 Tài Sản Sưu Tầm Nghệ Thuật</div>
+            <div id="port-list-collectibles" style="display:flex; flex-direction:column; gap:4px;"></div>
+          </div>
+        </div>
+
+        <!-- TAB 1.5: NGÂN HÀNG -->
+        <div id="tab-bank" class="tab-content-panel">
+          <!-- Thống kê tài sản ngân hàng -->
+          <div class="right-panel-card glass-panel">
+            <div class="panel-section-title">🏦 Tài sản tại Ngân hàng</div>
+            <div class="startup-stat-grid" style="grid-template-columns:1fr 1fr; gap:6px;">
+              <div class="startup-stat-box"><div class="startup-stat-lbl">Tiền gửi tiết kiệm</div><div class="startup-stat-val" id="bank-total-savings">0 đ</div></div>
+              <div class="startup-stat-box"><div class="startup-stat-lbl">Tổng số sổ</div><div class="startup-stat-val" id="bank-savings-count">0</div></div>
+              <div class="startup-stat-box"><div class="startup-stat-lbl">Lãi lũy kế đã nhận</div><div class="startup-stat-val" id="bank-interest-earned">0 đ</div></div>
+              <div class="startup-stat-box"><div class="startup-stat-lbl">Lãi dự kiến năm sau</div><div class="startup-stat-val" id="bank-interest-next-year">0 đ</div></div>
+              <div class="startup-stat-box" style="grid-column:span 2;"><div class="startup-stat-lbl">Điểm tín dụng (Credit Score)</div><div class="startup-stat-val" id="bank-credit-score">600 / 1000</div></div>
+            </div>
+          </div>
+
+          <!-- Gửi Tiết Kiệm Panel -->
+          <div class="right-panel-card glass-panel">
+            <div class="panel-section-title">💰 Mở Sổ Tiết Kiệm Mới</div>
+            <div style="display:flex; flex-direction:column; gap:8px;">
+              <div class="form-group">
+                <label style="font-size:0.75rem;">Chọn ngân hàng</label>
+                <select id="savings-bank-select" class="form-select" style="font-size:0.8rem; padding:6px;" onchange="updateSavingsRatesInfo()">
+                  <!-- Injected by JS -->
+                </select>
+              </div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                <div class="form-group">
+                  <label style="font-size:0.75rem;">Loại tiền tệ</label>
+                  <select id="savings-currency-select" class="form-select" style="font-size:0.8rem; padding:6px;">
+                    <option value="VND">VND (Việt Nam Đồng)</option>
+                    <option value="USD">USD (Đô la Mỹ)</option>
+                    <option value="EUR">EUR (Euro)</option>
+                    <option value="GBP">GBP (Bảng Anh)</option>
+                    <option value="JPY">JPY (Yên Nhật)</option>
+                    <option value="KRW">KRW (Won HQ)</option>
+                    <option value="CNY">CNY (Nhân dân tệ)</option>
+                    <option value="SGD">SGD (Đô la Sing)</option>
+                    <option value="AUD">AUD (Đô la Úc)</option>
+                    <option value="CHF">CHF (Franc Thụy Sĩ)</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label style="font-size:0.75rem;">Kỳ hạn gửi</label>
+                  <select id="savings-term-select" class="form-select" style="font-size:0.8rem; padding:6px;" onchange="updateSavingsRatesInfo()">
+                    <option value="0">Không kỳ hạn (0.2%)</option>
+                    <option value="1">1 tháng (3.2%)</option>
+                    <option value="3">3 tháng (3.8%)</option>
+                    <option value="6">6 tháng (4.8%)</option>
+                    <option value="12" selected>12 tháng (5.8%)</option>
+                    <option value="24">24 tháng (6.2%)</option>
+                    <option value="36">36 tháng (6.3%)</option>
+                    <option value="60">60 tháng (6.5%)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-group">
+                <label style="font-size:0.75rem;">Số tiền gửi (đ / ngoại tệ quy đổi)</label>
+                <input type="number" id="savings-amount-input" class="form-input" style="font-size:0.8rem; padding:6px;" value="50000000">
+                <div style="display:flex; flex-wrap:wrap; gap:4px; margin-top:4px;">
+                  <button class="btn-mini btn-mini-buy" onclick="setQuickSavingsAmount(10000000)">10M</button>
+                  <button class="btn-mini btn-mini-buy" onclick="setQuickSavingsAmount(100000000)">100M</button>
+                  <button class="btn-mini btn-mini-buy" onclick="setQuickSavingsAmount(1000000000)">1B</button>
+                  <button class="btn-mini btn-mini-buy" onclick="setQuickSavingsAmount('all')">Tất cả</button>
+                </div>
+              </div>
+              <div style="display:grid; grid-template-columns:1.2fr 0.8fr; gap:8px;">
+                <div class="form-group">
+                  <label style="font-size:0.75rem;">Tự động đáo hạn</label>
+                  <select id="savings-rollover-select" class="form-select" style="font-size:0.8rem; padding:6px;">
+                    <option value="none">Không tự động (Tự tất toán)</option>
+                    <option value="principal" selected>Tự động quay vòng Gốc</option>
+                    <option value="all">Tự động quay vòng Gốc + Lãi</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label style="font-size:0.75rem;">Chia làm nhiều sổ</label>
+                  <select id="savings-split-select" class="form-select" style="font-size:0.8rem; padding:6px;">
+                    <option value="1">1 sổ duy nhất</option>
+                    <option value="5">Chia làm 5 sổ</option>
+                    <option value="10">Chia làm 10 sổ</option>
+                  </select>
+                </div>
+              </div>
+              <button class="btn-primary" style="margin-top:6px; font-size:0.8rem; padding:8px 0;" onclick="createSavingsAccount()">MỞ SỔ TIẾT KIỆM</button>
+            </div>
+          </div>
+
+          <!-- Danh sách sổ tiết kiệm -->
+          <div class="right-panel-card glass-panel">
+            <div class="panel-section-title">📋 Danh sách Sổ Tiết kiệm</div>
+            <div id="savings-accounts-list" style="display:flex; flex-direction:column; gap:6px;">
+              <div style="font-size:0.75rem; color:var(--color-text-muted); text-align:center; padding:5px;">Chưa mở sổ tiết kiệm nào.</div>
+            </div>
+          </div>
+
+          <!-- Vay vốn ngân hàng chuyên sâu -->
+          <div class="right-panel-card glass-panel">
+            <div class="panel-section-title">💸 Yêu cầu Vay vốn Ngân hàng</div>
+            <div style="display:flex; flex-direction:column; gap:8px;">
+              <div class="form-group">
+                <label style="font-size:0.75rem;">Chọn ngân hàng vay</label>
+                <select id="loan-bank-select" class="form-select" style="font-size:0.8rem; padding:6px;" onchange="updateLoanRatesInfo()">
+                  <!-- Injected by JS -->
+                </select>
+              </div>
+              <div class="form-group">
+                <label style="font-size:0.75rem;">Gói vay vốn</label>
+                <select id="loan-package-select" class="form-select" style="font-size:0.8rem; padding:6px;" onchange="updateCollateralSelector()">
+                  <option value="student">Vay sinh viên (Dành cho HS/SV, lãi 3-5%)</option>
+                  <option value="consumer">Vay tiêu dùng tín chấp (Dựa trên Credit Score)</option>
+                  <option value="car">Vay mua xe thế chấp (Xe có sẵn / mua mới)</option>
+                  <option value="house">Vay mua nhà thế chấp BĐS</option>
+                  <option value="startup">Vay Startup thế chấp Công ty</option>
+                  <option value="stocks">Vay thế chấp Danh mục Cổ phiếu</option>
+                  <option value="business">Vay kinh doanh thế chấp BĐS/Doanh nghiệp</option>
+                </select>
+              </div>
+              <div class="form-group" id="loan-collateral-group" style="display:none;">
+                <label style="font-size:0.75rem;">Chọn tài sản thế chấp</label>
+                <select id="loan-collateral-select" class="form-select" style="font-size:0.8rem; padding:6px;" onchange="updateLoanRatesInfo()">
+                  <!-- Injected dynamically -->
+                </select>
+              </div>
+              <div style="background:rgba(255,255,255,0.02); padding:8px; border-radius:6px; border:1px solid var(--border-light); font-size:0.75rem;">
+                <div>Lãi suất ưu đãi: <span id="loan-info-rate" style="color:var(--color-prestige); font-weight:700;">--</span></div>
+                <div style="margin-top:2px;">Hạn mức tối đa: <span id="loan-info-limit" style="color:var(--color-happiness); font-weight:700;">--</span></div>
+              </div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                <div class="form-group">
+                  <label style="font-size:0.75rem;">Số tiền vay (đ)</label>
+                  <input type="number" id="loan-amount-val" class="form-input" style="font-size:0.8rem; padding:6px;" value="50000000">
+                </div>
+                <div class="form-group">
+                  <label style="font-size:0.75rem;">Kỳ hạn vay (tháng)</label>
+                  <select id="loan-term-months" class="form-select" style="font-size:0.8rem; padding:6px;">
+                    <option value="12">12 tháng</option>
+                    <option value="24">24 tháng</option>
+                    <option value="60" selected>60 tháng (5 năm)</option>
+                    <option value="120">120 tháng (10 năm)</option>
+                    <option value="240">240 tháng (20 năm)</option>
+                    <option value="360">360 tháng (30 năm)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-group">
+                <label style="font-size:0.75rem;">Phương thức trả nợ</label>
+                <select id="loan-method-select" class="form-select" style="font-size:0.8rem; padding:6px;">
+                  <option value="installment">Trả góp đều gốc + lãi hàng tháng</option>
+                  <option value="bullet">Trả lãi hàng tháng, gốc trả cuối kỳ</option>
+                </select>
+              </div>
+              <button class="btn-primary" style="margin-top:6px; font-size:0.8rem; padding:8px 0;" onclick="submitLoanApplication()">YÊU CẦU DUYỆT KHOẢN VAY</button>
+            </div>
+          </div>
+
+          <!-- Danh sách khoản nợ đang vay -->
+          <div class="right-panel-card glass-panel">
+            <div class="panel-section-title">📊 Các Khoản Nợ Đang Vay</div>
+            <div id="bank-active-loans-list" style="display:flex; flex-direction:column; gap:6px;">
+              <div style="font-size:0.75rem; color:var(--color-text-muted); text-align:center; padding:5px;">Không có dư nợ ngân hàng nào.</div>
+            </div>
+          </div>
+
+          <!-- Đầu tư Thu nhập cố định (Fixed Income) -->
+          <div class="right-panel-card glass-panel">
+            <div class="panel-section-title">📈 Đầu Tư Thu Nhập Cố Định</div>
+            <div style="display:flex; flex-direction:column; gap:10px;">
+              <div style="font-size:0.75rem; color:var(--color-text-muted); line-height:1.3;">
+                Mua các chứng chỉ tiền gửi, trái phiếu doanh nghiệp, trái phiếu chính phủ để nhận dòng tiền lãi suất an toàn, ổn định cao.
+              </div>
+              <table class="stock-ticker-table" style="font-size:0.7rem;">
+                <thead>
+                  <tr>
+                    <th>Sản phẩm</th>
+                    <th>Lãi suất</th>
+                    <th>Kỳ hạn</th>
+                    <th>Rủi ro</th>
+                    <th>Hành động</th>
+                  </tr>
+                </thead>
+                <tbody id="fixed-income-market-tbody">
+                  <!-- Injected by JS -->
+                </tbody>
+              </table>
+              
+              <div style="border-top:1px dashed var(--border-light); padding-top:8px;">
+                <div style="font-size:0.75rem; font-weight:700; margin-bottom:4px;">Danh mục Đầu tư hiện tại:</div>
+                <div id="fixed-income-holdings-list" style="display:flex; flex-direction:column; gap:4px;">
+                  <div style="font-size:0.7rem; color:var(--color-text-muted); text-align:center;">Chưa sở hữu tài sản thu nhập cố định nào.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <!-- TAB 2: GIA ĐÌNH (Spouse, Children, Siblings, Parents) -->
         <div id="tab-family" class="tab-content-panel">
           <div class="right-panel-card glass-panel" style="flex-grow:1; display:flex; flex-direction:column; gap:10px;">
-            <div class="panel-section-title">👪 Thành viên gia đình</div>
+            <div class="panel-section-title" style="display:flex; justify-content:space-between; align-items:center;">
+              <span>👪 Thành viên gia đình</span>
+            </div>
+            
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom: 4px;">
+              <button class="btn-primary" style="font-size:0.72rem; padding:6px 0; margin:0; background:linear-gradient(135deg, #10b981, #059669); border:none; font-weight:700;" onclick="openFamilyTree()">🌳 Xem Bản Đồ Gia Phả</button>
+              <button class="btn-primary" style="font-size:0.72rem; padding:6px 0; margin:0; background:linear-gradient(135deg, #eab308, #ca8a04); border:none; font-weight:700;" onclick="openInheritanceWill()">📜 Di chúc & Thừa kế</button>
+            </div>
+            
             <div id="family-list" style="overflow-y:auto; flex-grow:1; display:flex; flex-direction:column; gap:8px;"></div>
-            <button class="btn-primary" id="btn-have-baby" onclick="haveBaby()" style="font-size:0.85rem;padding:8px 0;display:none;">
-              👶 Sinh con (Chi phí 80 Triệuđ)
-            </button>
+            
+            <div style="display:flex; flex-direction:column; gap:4px;" id="family-baby-birth-container">
+              <button class="btn-primary" id="btn-have-baby" onclick="haveBaby()" style="font-size:0.85rem;padding:8px 0;display:none;margin:0;">
+                👶 Sinh con (Chi phí 80 Triệu đ)
+              </button>
+            </div>
           </div>
         </div>
 
@@ -402,7 +730,10 @@
         <div id="gameover-timeline-list" style="display:flex; flex-direction:column; gap:4px; color:#ccc;"></div>
       </div>
       
-      <button class="btn-primary" onclick="restartGame()" style="margin: 0 auto; width: 220px;">ĐẦU THAI LẠI</button>
+      <div style="display:flex; gap:12px; justify-content:center; width:100%; max-width:440px; margin:0 auto;">
+        <button class="btn-primary" onclick="restartGame()" style="margin: 0; flex: 1;">ĐẦU THAI LẠI</button>
+        <button class="btn-secondary" id="btn-takeover" onclick="takeoverInheritor()" style="margin: 0; flex: 1; background:#eab308; color:#000; border:none; display:none;">TIẾP QUẢN GIA TỘC</button>
+      </div>
     </div>
   </div>
 
@@ -518,6 +849,310 @@
     <div class="popup-box glass-panel" style="max-width: 520px; max-height: 85vh; overflow-y: auto; padding-top: 30px;">
       <button class="popup-close" onclick="closePopup('popup-generic-market')">✕</button>
       <div id="generic-market-content"></div>
+    </div>
+  </div>
+
+  <!-- Startup Details Corporate Dashboard Popup -->
+  <div class="popup-overlay" id="popup-startup-details" style="z-index: 1050;">
+    <div class="popup-box glass-panel" style="max-width: 980px; padding: 25px; background: rgba(10, 12, 20, 0.99); border: 1px solid rgba(16, 185, 129, 0.4); box-shadow: 0 0 35px rgba(16, 185, 129, 0.25);">
+      <button class="popup-close" onclick="closePopup('popup-startup-details')">✕</button>
+      
+      <!-- Header Doanh nghiệp -->
+      <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid #10b981; padding-bottom: 12px; margin-bottom: 15px;">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span style="font-size: 2.2rem;">🏢</span>
+          <div>
+            <h3 class="custom-title" id="corp-company-name" style="margin: 0; font-size: 1.3rem; color: #fff;">Tập đoàn Vân Anh</h3>
+            <div style="font-size: 0.72rem; color: var(--color-text-muted); margin-top: 2px;">Ngành: <strong id="corp-industry" style="color: #34d399;">AI Tech</strong> | CEO: <strong style="color: #fff;">Bạn</strong></div>
+          </div>
+        </div>
+        <div style="display: flex; gap: 6px; align-items: center;">
+          <span id="corp-market-share-badge" style="font-size: 0.65rem; padding: 4px 8px; border-radius: 4px; background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.3); color: #34d399; font-weight: 700;">Thị phần: 34.6%</span>
+          <span id="corp-status-badge" style="font-size: 0.65rem; padding: 4px 8px; border-radius: 4px; background: rgba(59, 130, 246, 0.15); border: 1px solid rgba(59, 130, 246, 0.3); color: #60a5fa; font-weight: 700;">Private Company</span>
+        </div>
+      </div>
+
+      <!-- Body Doanh nghiệp (Layout 2 cột) -->
+      <div style="display: flex; gap: 20px; height: 500px;">
+        <!-- Cột Trái: Danh sách tab -->
+        <div style="width: 220px; display: flex; flex-direction: column; gap: 4px; border-right: 1px solid var(--border-light); padding-right: 12px; height: 100%; overflow-y: auto;">
+          <button class="sidebar-tab-btn active" id="corp-tab-btn-overview" style="font-size:0.72rem; text-align:left; justify-content:flex-start; width: 100%;" onclick="switchCorpTab('overview')">🏢 Hồ sơ & Vốn điều lệ</button>
+          <button class="sidebar-tab-btn" id="corp-tab-btn-staff" style="font-size:0.72rem; text-align:left; justify-content:flex-start; width: 100%;" onclick="switchCorpTab('staff')">👥 Lãnh đạo & Nhân viên</button>
+          <button class="sidebar-tab-btn" id="corp-tab-btn-tech" style="font-size:0.72rem; text-align:left; justify-content:flex-start; width: 100%;" onclick="switchCorpTab('tech')">💻 Hệ thống & R&D</button>
+          <button class="sidebar-tab-btn" id="corp-tab-btn-finance" style="font-size:0.72rem; text-align:left; justify-content:flex-start; width: 100%;" onclick="switchCorpTab('finance')">📈 Gọi vốn & IPO</button>
+          <button class="sidebar-tab-btn" id="corp-tab-btn-equity" style="font-size:0.72rem; text-align:left; justify-content:flex-start; width: 100%;" onclick="switchCorpTab('equity')">📊 Phân phối cổ phần</button>
+          <button class="sidebar-tab-btn" id="corp-tab-btn-contracts" style="font-size:0.72rem; text-align:left; justify-content:flex-start; width: 100%; color: #34d399; border-color: rgba(16,185,129,0.25);" onclick="switchCorpTab('contracts')">📋 Hợp đồng & Marketing</button>
+          <button class="sidebar-tab-btn" id="corp-tab-btn-legal" style="font-size:0.72rem; text-align:left; justify-content:flex-start; width: 100%;" onclick="switchCorpTab('legal')">⚖️ PR & Pháp lý</button>
+          <button class="sidebar-tab-btn" id="corp-tab-btn-international" style="font-size:0.72rem; text-align:left; justify-content:flex-start; width: 100%;" onclick="switchCorpTab('international')">🌍 Toàn cầu & Giải thưởng</button>
+        </div>
+
+        <!-- Cột Phải: Nội dung tab (Điền động qua JS) -->
+        <div id="corp-tab-content-container" style="flex-grow: 1; padding-left: 8px; height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 15px;">
+          <!-- JS will render active corp tab content here -->
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- IPO Selection Sub-modal -->
+  <div class="popup-overlay" id="popup-ipo-selection" style="z-index: 1100;">
+    <div class="popup-box glass-panel" style="max-width: 400px; padding: 20px;">
+      <button class="popup-close" onclick="closePopup('popup-ipo-selection')">✕</button>
+      <h3 class="custom-title" style="margin-bottom:15px; text-align:left; color:#10b981;">🏛️ CHỌN SÀN NIÊM YẾT (IPO)</h3>
+      <div style="font-size:0.8rem; margin-bottom:15px; line-height:1.4;" id="ipo-conditions-text">
+        <!-- Điền động qua JS -->
+      </div>
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <button class="btn-primary" id="btn-ipo-hose" style="background:#10b981; color:white; border:none; margin:0;" onclick="confirmIpo('HOSE')">Niêm yết sàn HOSE (TP.HCM)</button>
+        <button class="btn-primary" id="btn-ipo-hnx" style="background:#3b82f6; color:white; border:none; margin:0;" onclick="confirmIpo('HNX')">Niêm yết sàn HNX (Hà Nội)</button>
+        <button class="btn-primary" id="btn-ipo-upcom" style="background:#f59e0b; color:white; border:none; margin:0;" onclick="confirmIpo('UPCoM')">Niêm yết sàn UPCoM</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- POPUP CREATOR STUDIO -->
+  <div class="popup-overlay" id="popup-creator-studio" style="z-index: 1080;">
+    <div class="popup-box glass-panel" style="max-width: 900px; padding: 25px; background: rgba(10, 12, 22, 0.98); border: 1px solid rgba(139, 92, 246, 0.4); box-shadow: 0 0 35px rgba(139, 92, 246, 0.25);">
+      <button class="popup-close" onclick="closePopup('popup-creator-studio')">✕</button>
+      
+      <!-- Header Studio -->
+      <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid var(--color-prestige); padding-bottom: 12px; margin-bottom: 15px;">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span style="font-size: 2.2rem;" id="studio-icon">📱</span>
+          <div>
+            <h3 class="custom-title" id="studio-channel-name" style="margin: 0; font-size: 1.3rem; color: #fff;">Kênh VACyber</h3>
+            <div style="font-size: 0.72rem; color: var(--color-text-muted); margin-top: 2px;">Nền tảng: <strong id="studio-platform" style="color: #60a5fa;">YouTube</strong></div>
+          </div>
+        </div>
+        <div style="display: flex; gap: 6px; align-items: center;">
+          <span id="studio-rank-badge" style="font-size: 0.65rem; padding: 4px 8px; border-radius: 4px; background: rgba(168, 85, 247, 0.15); border: 1px solid rgba(168, 85, 247, 0.3); color: #c084fc; font-weight: 700;">Mega Creator</span>
+          <span id="studio-tick-badge" style="font-size: 0.65rem; padding: 4px 8px; border-radius: 4px; background: rgba(59, 130, 246, 0.15); border: 1px solid rgba(59, 130, 246, 0.3); color: #60a5fa; font-weight: 700;">Chính chủ</span>
+        </div>
+      </div>
+
+      <!-- Body Studio (Layout 2 cột) -->
+      <div style="display: flex; gap: 20px; height: 500px;">
+        <!-- Cột Trái: Danh sách tab -->
+        <div style="width: 200px; display: flex; flex-direction: column; gap: 4px; border-right: 1px solid var(--border-light); padding-right: 12px; height: 100%; overflow-y: auto;">
+          <button class="sidebar-tab-btn active" id="studio-tab-btn-dashboard" style="font-size:0.72rem; text-align:left; justify-content:flex-start; width: 100%;" onclick="switchStudioTab('dashboard')">📊 Bảng điều khiển</button>
+          <button class="sidebar-tab-btn" id="studio-tab-btn-content" style="font-size:0.72rem; text-align:left; justify-content:flex-start; width: 100%;" onclick="switchStudioTab('content')">📹 Quản lý nội dung</button>
+          <button class="sidebar-tab-btn" id="studio-tab-btn-staff" style="font-size:0.72rem; text-align:left; justify-content:flex-start; width: 100%;" onclick="switchStudioTab('staff')">👥 Nhân sự & MCN</button>
+          <button class="sidebar-tab-btn" id="studio-tab-btn-monetization" style="font-size:0.72rem; text-align:left; justify-content:flex-start; width: 100%;" onclick="switchStudioTab('monetization')">💎 Gói Tick & Affiliate</button>
+          <button class="sidebar-tab-btn" id="studio-tab-btn-membership" style="font-size:0.72rem; text-align:left; justify-content:flex-start; width: 100%;" onclick="switchStudioTab('membership')">💳 Fan Club & Thống kê</button>
+          <button class="sidebar-tab-btn" id="studio-tab-btn-bookings" style="font-size:0.72rem; text-align:left; justify-content:flex-start; width: 100%; color: #f59e0b; border-color: rgba(245,158,11,0.25);" onclick="switchStudioTab('bookings')">📋 Trung tâm Booking</button>
+          <button class="sidebar-tab-btn" id="studio-tab-btn-settings" style="font-size:0.72rem; text-align:left; justify-content:flex-start; width: 100%; margin-top: auto; color: #ef4444; border-color: rgba(239,68,68,0.25);" onclick="switchStudioTab('settings')">🗑️ Cài đặt & Hủy kênh</button>
+        </div>
+
+        <!-- Cột Phải: Nội dung tab (Điền động qua JS) -->
+        <div id="studio-tab-content-container" style="flex-grow: 1; padding-left: 8px; height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 15px;">
+          <!-- JS will render active tab content here -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- POPUP CCCD SỐ VÀ CÁN BỘ ĐỊNH DANH -->
+  <div class="popup-overlay" id="popup-citizen-id" style="z-index: 1060;">
+    <div class="popup-box glass-panel" style="max-width: 550px; padding: 20px; border: 1px solid rgba(220, 38, 38, 0.4); background: rgba(15, 10, 10, 0.95); box-shadow: 0 0 25px rgba(220,38,38,0.25);">
+      <button class="popup-close" onclick="closePopup('popup-citizen-id')">✕</button>
+      <div style="text-align: center; border-bottom: 2px solid #ef4444; padding-bottom: 10px; margin-bottom: 15px;">
+        <div style="font-weight: 800; font-size: 0.85rem; color: #f97316; letter-spacing: 1px;">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div>
+        <div style="font-size: 0.7rem; color: #eab308; font-weight: 700; margin-top: 2px;">Độc lập - Tự do - Hạnh phúc</div>
+        <div style="font-weight: 800; font-size: 0.95rem; color: #ffffff; margin-top: 8px; letter-spacing: 0.5px;">📑 HỒ SƠ ĐỊNH DANH CÔNG DÂN SỐ</div>
+      </div>
+      
+      <div style="display: flex; gap: 15px; margin-bottom: 15px; background: rgba(255,255,255,0.02); padding: 12px; border-radius: 8px; border: 1px solid var(--border-light);">
+        <div style="width: 80px; height: 100px; background: rgba(255,255,255,0.05); border: 1px solid var(--border-light); border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 2.5rem;" id="cccd-avatar-wrapper">
+          👶
+        </div>
+        <div style="flex-grow: 1; font-size: 0.75rem; display: flex; flex-direction: column; gap: 4px; line-height: 1.4;">
+          <div style="color: #ef4444; font-weight: 800; font-size: 0.85rem;">【 CĂN CƯỚC CÔNG DÂN 】</div>
+          <div>❖ Số định danh cá nhân: <strong style="color: #fff; font-size: 0.8rem;" id="cccd-id-val">000000000000</strong></div>
+          <div>❖ Họ và tên: <strong style="color: #fff;" id="cccd-name-val">---</strong></div>
+          <div>❖ Giới tính: <span style="color: #fff;" id="cccd-gender-val">---</span> | Tỉnh/TP: <span style="color: #fff;" id="cccd-province-val">---</span></div>
+          <div>❖ DNA: <span style="color: #a855f7; font-weight:700;" id="cccd-dna-val">IQ: -- | EQ: --</span></div>
+          <div>❖ Thể trạng: <span id="cccd-physical-val">Cao -- | Nặng --</span></div>
+          <div>❖ Danh hiệu: <span style="color: #eab308; font-weight:700;" id="cccd-achievement-val">Dân thường</span></div>
+        </div>
+      </div>
+
+      <div style="font-size: 0.75rem; background: rgba(255,255,255,0.02); padding: 12px; border-radius: 8px; border: 1px solid var(--border-light); margin-bottom: 15px; line-height: 1.4;">
+        <div style="color: #f59e0b; font-weight: 800; margin-bottom: 4px;">【 NỀN TẢNG XUẤT THÂN & GIA GIAO 】</div>
+        <div>❖ Gia cảnh: <span id="cccd-family-bg-val">---</span></div>
+        <div>❖ Học vấn cao nhất: <span style="color: var(--color-prestige); font-weight:700;" id="cccd-education-val">---</span></div>
+      </div>
+
+      <div style="font-size: 0.75rem; background: rgba(255,255,255,0.02); padding: 12px; border-radius: 8px; border: 1px solid var(--border-light); margin-bottom: 15px; line-height: 1.4;">
+        <div style="color: #3b82f6; font-weight: 800; margin-bottom: 4px;">【 QUÁ TRÌNH CÔNG TÁC & QUAN LỘ 】</div>
+        <div>❖ Lĩnh vực: <span id="cccd-sector-val">---</span></div>
+        <div>❖ Cơ quan: <span id="cccd-employer-val">---</span></div>
+        <div>❖ Chức vụ Chính quyền: <strong style="color: #fff;" id="cccd-gov-title-val">---</strong></div>
+        <div>❖ Chức vụ trong Đảng: <strong style="color: #10b981;" id="cccd-party-title-val">---</strong></div>
+        <div id="cccd-party-age-row" style="display:none;">❖ Tuổi Đảng: <span id="cccd-party-age-val">0 năm</span></div>
+      </div>
+
+      <div style="font-size: 0.75rem; background: rgba(255,255,255,0.02); padding: 12px; border-radius: 8px; border: 1px solid var(--border-light); margin-bottom: 15px; line-height: 1.4;">
+        <div style="color: #10b981; font-weight: 800; margin-bottom: 4px;">【 THÔNG TIN TÀI CHÍNH & PHÚC LỢI 】</div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 4px;">
+          <div>❖ Lương cứng: <span style="color: #10b981;" id="cccd-salary-val">0 đ/tháng</span></div>
+          <div>❖ Lương hưu: <span style="color: #f59e0b;" id="cccd-pension-val">0 đ/tháng</span></div>
+          <div>❖ Tiền bôi trơn: <span style="color: #ef4444;" id="cccd-grease-val">0 đ/năm</span></div>
+          <div>❖ Dòng tiền thụ động: <span style="color: #10b981;" id="cccd-passive-val">0 đ/tháng</span></div>
+          <div>❖ Xếp hạng tín dụng: <span style="color: #eab308; font-weight:700;" id="cccd-credit-rating-val">B (Khá)</span></div>
+          <div>❖ Quỹ BHXH: <span id="cccd-bhxh-val">Chưa đóng</span></div>
+        </div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 6px;">
+        <button class="btn-primary" id="btn-join-party" style="background: linear-gradient(135deg, #ef4444, #b91c1c); color: white; border: none; margin: 0;" onclick="applyToJoinParty()">🚩 NỘP ĐƠN PHẤN ĐẤU KẾT NẠP ĐẢNG</button>
+        <button class="btn-secondary" id="btn-resign-job" style="background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3); margin: 0;" onclick="resignFromJob()">🚪 NỘP ĐƠN XIN TỪ CHỨC / RỜI CƠ QUAN</button>
+        <button class="btn-secondary" id="btn-retire-early-cccd" style="background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.3); margin: 0; display: none;" onclick="requestEarlyRetirement()">🧓 NỘP ĐƠN XIN NGHỈ HƯU SỚM</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Matchmaking & Dating Popup -->
+  <div class="popup-overlay" id="popup-dating-matchmaker" style="z-index: 1060;">
+    <div class="popup-box glass-panel" style="max-width: 650px; padding: 25px; background: rgba(15, 10, 18, 0.99); border: 1px solid rgba(236, 72, 153, 0.4); box-shadow: 0 0 35px rgba(236, 72, 153, 0.25);">
+      <button class="popup-close" onclick="closePopup('popup-dating-matchmaker')">✕</button>
+      <h3 class="custom-title" style="margin-bottom:15px; color:#f472b6;">❤️ TRUNG TÂM MAI MỐI & HẸN HÒ</h3>
+      
+      <!-- Dating Layout (2 cột) -->
+      <div style="display:flex; gap:20px; height: 420px;">
+        <!-- Cột trái: Lựa chọn phương thức mai mối -->
+        <div style="width:220px; border-right:1px solid var(--border-light); padding-right:12px; display:flex; flex-direction:column; gap:4px; overflow-y:auto; height:100%;">
+          <div style="font-size:0.65rem; color:#f472b6; font-weight:700; margin-bottom:4px;">PHƯƠNG THỨC GẶP GỠ:</div>
+          <button class="sidebar-tab-btn active" id="dating-mode-matchmaker" style="font-size:0.7rem; text-align:left;" onclick="triggerMatchmakingSearch('mai_moi')">💍 Trung tâm mai mối</button>
+          <button class="sidebar-tab-btn" id="dating-mode-traditional" style="font-size:0.7rem; text-align:left;" onclick="triggerMatchmakingSearch('truyen_thong')">💒 Hẹn hò truyền thống</button>
+          <button class="sidebar-tab-btn" id="dating-mode-app" style="font-size:0.7rem; text-align:left;" onclick="triggerMatchmakingSearch('app')">📱 Hẹn hò qua ứng dụng</button>
+          <button class="sidebar-tab-btn" id="dating-mode-relatives" style="font-size:0.7rem; text-align:left;" onclick="triggerMatchmakingSearch('nguoi_than')">👨‍👩‍👧 Người thân giới thiệu</button>
+          <button class="sidebar-tab-btn" id="dating-mode-colleague" style="font-size:0.7rem; text-align:left;" onclick="triggerMatchmakingSearch('dong_nghiep')">👔 Đồng nghiệp giới thiệu</button>
+          <button class="sidebar-tab-btn" id="dating-mode-alumni" style="font-size:0.7rem; text-align:left;" onclick="triggerMatchmakingSearch('ban_hoc')">🎓 Bạn học cũ</button>
+          <button class="sidebar-tab-btn" id="dating-mode-travel" style="font-size:0.7rem; text-align:left;" onclick="triggerMatchmakingSearch('du_lich')">✈️ Gặp khi đi du lịch</button>
+          <button class="sidebar-tab-btn" id="dating-mode-cafe" style="font-size:0.7rem; text-align:left;" onclick="triggerMatchmakingSearch('cafe')">☕ Làm quen tại quán cà phê</button>
+          <button class="sidebar-tab-btn" id="dating-mode-event" style="font-size:0.7rem; text-align:left;" onclick="triggerMatchmakingSearch('su_kien')">🎉 Gặp trong sự kiện</button>
+          <button class="sidebar-tab-btn" id="dating-mode-b2b" style="font-size:0.7rem; text-align:left;" onclick="triggerMatchmakingSearch('doi_tac')">💼 Gặp đối tác kinh doanh</button>
+          <button class="sidebar-tab-btn" id="dating-mode-social" style="font-size:0.7rem; text-align:left;" onclick="triggerMatchmakingSearch('mxh')">🌐 Mạng xã hội</button>
+          <button class="sidebar-tab-btn" id="dating-mode-random" style="font-size:0.7rem; text-align:left; color:#f472b6;" onclick="triggerMatchmakingSearch('ngau_nhien')">🎲 Để game chọn ngẫu nhiên</button>
+          <button class="sidebar-tab-btn" id="dating-mode-custom" style="font-size:0.7rem; text-align:left; color:#38bdf8;" onclick="triggerMatchmakingSearch('tim_kiem')">🔍 Tìm kiếm theo tên đối tượng</button>
+        </div>
+        
+        <!-- Cột phải: Profile đối tượng & Các tương tác hẹn hò -->
+        <div style="flex-grow:1; display:flex; flex-direction:column; gap:10px; height:100%; overflow-y:auto;" id="dating-matchmaker-container">
+          <div style="text-align:center; color:var(--color-text-muted); margin-top:80px; font-size:0.8rem;">
+            <span style="font-size:3rem; display:block; margin-bottom:10px;">💘</span>
+            Chọn một phương thức bên trái để tìm kiếm mảnh ghép của bạn.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Family Member Detailed Actions Popup -->
+  <div class="popup-overlay" id="popup-family-member-actions" style="z-index: 1065;">
+    <div class="popup-box glass-panel" style="max-width: 620px; padding: 25px; background: rgba(10, 15, 20, 0.99); border: 1px solid rgba(59, 130, 246, 0.4); box-shadow: 0 0 35px rgba(59, 130, 246, 0.25);">
+      <button class="popup-close" onclick="closePopup('popup-family-member-actions')">✕</button>
+      <h3 class="custom-title" id="family-member-title" style="margin-bottom:15px; color:#60a5fa;">👪 QUẢN LÝ THÀNH VIÊN GIA ĐÌNH</h3>
+      
+      <div style="display:flex; gap:20px; height:450px;">
+        <!-- Left Column: Member Info and Stats -->
+        <div style="width:200px; border-right:1px solid var(--border-light); padding-right:12px; display:flex; flex-direction:column; gap:8px;" id="family-member-profile-info">
+          <!-- JS fills dynamically -->
+        </div>
+        
+        <!-- Right Column: Interactive commands -->
+        <div style="flex-grow:1; display:flex; flex-direction:column; gap:10px; height:100%; overflow-y:auto;" id="family-member-actions-container">
+          <!-- JS fills dynamically -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Wills & Inheritance Popup -->
+  <div class="popup-overlay" id="popup-inheritance-will" style="z-index: 1075;">
+    <div class="popup-box glass-panel" style="max-width: 480px; padding: 25px; background: rgba(15, 15, 10, 0.99); border: 1px solid rgba(234, 179, 8, 0.4); box-shadow: 0 0 35px rgba(234, 179, 8, 0.25);">
+      <button class="popup-close" onclick="closePopup('popup-inheritance-will')">✕</button>
+      <h3 class="custom-title" style="margin-bottom:15px; color:#eab308;">📜 LẬP DI CHÚC & CHIA THỪA KẾ</h3>
+      
+      <div style="font-size:0.78rem; line-height:1.5; display:flex; flex-direction:column; gap:12px;">
+        <div style="background:rgba(255,255,255,0.01); border:1px solid var(--border-light); padding:10px; border-radius:6px;">
+          <div style="font-weight:700; color:#eab308; margin-bottom:6px;">TỔNG TÀI SẢN KHẢ DỤNG:</div>
+          <div style="font-size:0.9rem; font-weight:700; color:#fff;" id="will-total-assets-val">0 đ</div>
+        </div>
+        
+        <div style="display:flex; flex-direction:column; gap:6px;">
+          <label style="font-weight:700; font-size:0.7rem; color:var(--color-text-muted);">CHỌN NGƯỜI THỪA KẾ CHÍNH (DI CHÚC):</label>
+          <select id="will-beneficiary-select" class="form-select" style="font-size:0.75rem; padding:6px; cursor:pointer;" onchange="updateWillSplitUI()">
+            <option value="none">Chưa lập di chúc (Mặc định pháp luật chia đều)</option>
+            <option value="spouse">Vợ / Chồng</option>
+            <option value="children">Các con chia đều</option>
+            <option value="parents">Bố mẹ chia đều</option>
+            <option value="charity">Quyên góp từ thiện 100% tài sản</option>
+          </select>
+        </div>
+
+        <div style="background:rgba(255,255,255,0.02); padding:10px; border-radius:6px; border:1px solid var(--border-light); font-size:0.72rem; line-height:1.4;">
+          <div style="font-weight:700; color:#fff; margin-bottom:6px;">PHÂN CHIA TÀI SẢN NGAY LẬP TỨC:</div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+            <div>
+              <label style="font-size:0.65rem;">Cổ phần công ty (%):</label>
+              <input type="number" id="will-split-shares" class="form-control" style="font-size:0.7rem; padding:3px;" value="0" min="0" max="100">
+            </div>
+            <div>
+              <label style="font-size:0.65rem;">Bất động sản (%):</label>
+              <input type="number" id="will-split-realestate" class="form-control" style="font-size:0.7rem; padding:3px;" value="0" min="0" max="100">
+            </div>
+            <div>
+              <label style="font-size:0.65rem;">Tiền mặt chuyển ngay (%):</label>
+              <input type="number" id="will-split-cash" class="form-control" style="font-size:0.7rem; padding:3px;" value="0" min="0" max="100">
+            </div>
+            <div>
+              <label style="font-size:0.65rem;">Vàng & Cổ phiếu (%):</label>
+              <input type="number" id="will-split-gold" class="form-control" style="font-size:0.7rem; padding:3px;" value="0" min="0" max="100">
+            </div>
+          </div>
+          <div style="margin-top:6px; font-size:0.6rem; color:var(--color-text-muted);">* Tài sản chia ngay sẽ lập tức trừ khỏi tài khoản của bạn chuyển cho người thân thụ hưởng được chỉ định.</div>
+        </div>
+        
+        <button class="btn-primary" style="margin:5px 0 0 0; background:linear-gradient(135deg, #eab308, #ca8a04); border:none;" onclick="saveWillAndInheritance()">✍️ LẬP DI CHÚC & CHIA TÀI SẢN</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Extended Family Tree (Gia Phả) Popup -->
+  <div class="popup-overlay" id="popup-family-tree" style="z-index: 1055;">
+    <div class="popup-box glass-panel" style="max-width: 900px; padding: 25px; background: rgba(10, 12, 10, 0.99); border: 1px solid rgba(16, 185, 129, 0.4); box-shadow: 0 0 35px rgba(16, 185, 129, 0.25);">
+      <button class="popup-close" onclick="closePopup('popup-family-tree')">✕</button>
+      
+      <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #10b981; padding-bottom:8px; margin-bottom:15px;">
+        <h3 class="custom-title" style="margin:0; color:#34d399; display:flex; align-items:center; gap:8px;">🌳 BẢN ĐỒ GIA PHẢ HỆ THỐNG</h3>
+        <span style="font-size:0.65rem; padding:3px 6px; border-radius:4px; background:rgba(16,185,129,0.15); color:#34d399; font-weight:700;">Huyết thống 4 thế hệ</span>
+      </div>
+      
+      <!-- Tree Visual Scroll Container -->
+      <div style="height:440px; overflow:auto; background:rgba(0,0,0,0.3); border:1px solid var(--border-light); border-radius:8px; padding:15px;" id="family-tree-visual-container">
+        <!-- Rendered tree hierarchy -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Personal Social Media Management Popup -->
+  <div class="popup-overlay" id="popup-social-management" style="z-index: 1060;">
+    <div class="popup-box glass-panel" style="max-width: 640px; padding: 25px; background: rgba(10, 15, 25, 0.99); border: 1px solid rgba(6, 182, 212, 0.4); box-shadow: 0 0 35px rgba(6, 182, 212, 0.25);">
+      <button class="popup-close" onclick="closePopup('popup-social-management')">✕</button>
+      <h3 class="custom-title" id="social-platform-title" style="margin-bottom:15px; color:#22d3ee; display:flex; align-items:center; gap:8px;">📱 QUẢN LÝ KÊNH MẠNG XÃ HỘI</h3>
+      
+      <div style="display:flex; gap:20px; height:480px;">
+        <!-- Left Column: Channel Info -->
+        <div style="width:220px; border-right:1px solid var(--border-light); padding-right:15px; display:flex; flex-direction:column; gap:10px;" id="social-channel-info">
+          <!-- JS fills dynamically -->
+        </div>
+        
+        <!-- Right Column: Interactive actions -->
+        <div style="flex-grow:1; display:flex; flex-direction:column; gap:12px; height:100%; overflow-y:auto;" id="social-channel-actions">
+          <!-- JS fills dynamically -->
+        </div>
+      </div>
     </div>
   </div>
 

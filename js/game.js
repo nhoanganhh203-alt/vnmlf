@@ -1,4 +1,37 @@
 /* ==========================================
+   TOAST SYSTEM OVERRIDE FOR WINDOW.ALERT
+   ========================================== */
+function showToast(message, type = 'success') {
+  let container = document.getElementById('toast-container');
+  if (!container) {
+    container = document.createElement('div');
+    container.id = 'toast-container';
+    container.className = 'toast-container';
+    document.body.appendChild(container);
+  }
+  
+  let toast = document.createElement('div');
+  toast.className = "toast " + type;
+  toast.innerHTML = message.replace(/\n/g, '<br>');
+  toast.onclick = () => toast.remove();
+  
+  container.appendChild(toast);
+  
+  setTimeout(() => {
+    if (toast.parentNode) toast.remove();
+  }, 4000);
+}
+
+window.alert = function(message) {
+  let type = 'success';
+  let lower = message.toLowerCase();
+  if (lower.includes('không đủ') || lower.includes('thất bại') || lower.includes('chưa') || lower.includes('bị phạt') || lower.includes('trốn thuế') || lower.includes('án tích') || lower.includes('tẩy chay') || lower.includes('sự cố') || lower.includes('phản phản ứng') || lower.includes('từ chối') || lower.includes('lỗi')) {
+    type = 'error';
+  }
+  showToast(message, type);
+};
+
+/* ==========================================
    GAME CORE CONTROLLER & MAIN RUNTIME
    ========================================== */
 const CAREER_PATHS = {
@@ -293,6 +326,17 @@ function showCustomScreen() {
     opt.textContent = p;
     pSelect.appendChild(opt);
   });
+
+  let bgSelect = document.getElementById('char-family-bg');
+  if (bgSelect) {
+    bgSelect.innerHTML = '<option value="random">Đầu thai ngẫu nhiên (Ngẫu nhiên hoàn toàn)</option>';
+    FAMILY_BACKGROUNDS.forEach((bg, idx) => {
+      let opt = document.createElement('option');
+      opt.value = idx;
+      opt.textContent = bg.name + " (" + bg.desc + ")";
+      bgSelect.appendChild(opt);
+    });
+  }
 }
 
 function setCustomGender(g) {
@@ -385,7 +429,17 @@ function startGame(isRandom) {
     char.province = document.getElementById('char-province').value;
   }
 
-  let bg = FAMILY_BACKGROUNDS[Math.floor(Math.random() * FAMILY_BACKGROUNDS.length)];
+  let bg;
+  if (isRandom) {
+    bg = FAMILY_BACKGROUNDS[Math.floor(Math.random() * FAMILY_BACKGROUNDS.length)];
+  } else {
+    let bgVal = document.getElementById('char-family-bg').value;
+    if (bgVal === 'random' || !bgVal) {
+      bg = FAMILY_BACKGROUNDS[Math.floor(Math.random() * FAMILY_BACKGROUNDS.length)];
+    } else {
+      bg = FAMILY_BACKGROUNDS[parseInt(bgVal)];
+    }
+  }
   char.familyBg = bg;
   char.cash = bg.cash;
 
@@ -564,6 +618,10 @@ function startGame(isRandom) {
 
   state.family.spouse = null;
   state.family.children = [];
+  if (typeof initializeExtendedFamily === 'function') initializeExtendedFamily();
+  state.character.will = { beneficiary: "none", splitShares: 0, splitRealEstate: 0, splitCash: 0, splitGold: 0 };
+  if (typeof initializeExtendedFamily === 'function') initializeExtendedFamily();
+  state.character.will = { beneficiary: "none", splitShares: 0, splitRealEstate: 0, splitCash: 0, splitGold: 0 };
 
   state.assets.realEstate = [];
   state.assets.vehicles = [];
@@ -601,10 +659,15 @@ function updateUI() {
   
   document.getElementById('cash-value').textContent = formatNumber(char.cash);
   document.getElementById('profile-name').textContent = char.name;
-  document.getElementById('profile-job').textContent = `${char.job} (${age} tuổi)`;
+  let displayJob = typeof getCharacterTitle === 'function' ? getCharacterTitle() : char.job;
+  document.getElementById('profile-job').textContent = displayJob + " (" + age + " tuổi)";
   document.getElementById('profile-gender').textContent = char.gender;
   document.getElementById('profile-hometown').textContent = char.province;
   document.getElementById('profile-education').textContent = char.education;
+  
+  if (typeof getMonthlySalary === 'function') {
+    document.getElementById('profile-salary').textContent = formatNumber(getMonthlySalary()) + " đ";
+  }
   
   if (age < 6) {
     document.getElementById('profile-background').textContent = "Chưa nhận thức (???)";
@@ -686,6 +749,7 @@ function updateUI() {
   renderFamilyList();
   updateStartupPanel();
   renderActivitiesPanel();
+  if (state.activeTab === 'my-assets') renderNetWorthPortfolio();
   if (state.activeTab === 'skills') renderSkillsTab();
   if (state.activeTab === 'social') renderSocialMediaPanel();
   if (state.activeTab === 'achievements') renderAchievementsPanel();
@@ -700,6 +764,7 @@ function switchSidebarTab(tabName) {
   document.getElementById(`tab-btn-${tabName}`).classList.add('active');
   document.getElementById(`tab-${tabName}`).classList.add('active');
   
+  if (tabName === 'my-assets') renderNetWorthPortfolio();
   if (tabName === 'skills') renderSkillsTab();
   if (tabName === 'social') renderSocialMediaPanel();
   if (tabName === 'achievements') renderAchievementsPanel();
@@ -2415,6 +2480,10 @@ function ageUp() {
   
   let char = state.character;
   char.age++;
+  
+  if (typeof updateStockMarketPrices === 'function') {
+    updateStockMarketPrices();
+  }
 
   // A. CHU KỲ BONG BÓNG BẤT ĐỘNG SẢN (8% cơ hội kích hoạt)
   if (Math.random() < 0.08 && state.assets.realEstate.length > 0) {
@@ -2967,22 +3036,29 @@ function ageUp() {
   }
 
   // 9. Khấu trừ thuế hàng năm & kiểm toán trốn thuế
-  let salaryIncome = 0;
-  if (isPolice) {
-    let salaries = { "Thiếu úy": 12000000 * 12, "Trung úy": 15000000 * 12, "Đại úy": 18000000 * 12, "Thiếu tá": 22000000 * 12, "Trung tá": 26000000 * 12, "Thượng tá": 32000000 * 12, "Đại tá": 40000000 * 12 };
-    salaryIncome = salaries[char.militaryRank] || 120000000;
-  } else if (char.politicsLevel !== undefined && char.politicsLevel >= 1) {
-    salaryIncome = char.politicsLevel * 25000000 * 12;
-  } else {
-    if (char.job.includes("CTO") || char.job.includes("Lead")) salaryIncome = 150000000;
-    else if (char.job.includes("Senior")) salaryIncome = 100000000;
-    else if (char.job.includes("Junior")) salaryIncome = 60000000;
-    else if (char.job.includes("Shipper") || char.job.includes("Công nhân")) salaryIncome = 30000000;
-  }
+  let salaryIncome = typeof getMonthlySalary === 'function' ? getMonthlySalary() * 12 : 0;
 
   let rentalIncome = state.assets.realEstate.reduce((acc, curr) => acc + curr.rent, 0);
   let totalAnnualIncome = salaryIncome + rentalIncome;
   let baseTax = Math.round(totalAnnualIncome * 0.15);
+  
+  // Nhận lương hàng năm (12 tháng) và tiền cho thuê nhà, phụ cấp Đảng viên
+  let partyBonus = 0;
+  if (char.cadreRecord && char.cadreRecord.partyMember) {
+    if (char.cadreRecord.partyTitle === "Đảng viên dự bị") partyBonus = 2000000 * 12;
+    else if (char.cadreRecord.partyTitle === "Đảng viên chính thức") partyBonus = 5000000 * 12;
+    else if (char.cadreRecord.partyTitle && char.cadreRecord.partyTitle.includes("Bí thư")) partyBonus = 15000000 * 12;
+    else partyBonus = 3000000 * 12;
+  }
+  let netSalaryAdded = salaryIncome + partyBonus;
+  if (netSalaryAdded > 0) {
+    char.cash += netSalaryAdded;
+    addLog("Nhận lương và phụ cấp trách nhiệm Đảng hàng năm (12 tháng): +" + formatNumber(netSalaryAdded) + " đ.", "POSITIVE");
+  }
+  if (rentalIncome > 0) {
+    char.cash += rentalIncome;
+    addLog("Nhận doanh thu cho thuê bất động sản hàng năm: +" + formatNumber(rentalIncome) + " đ.", "POSITIVE");
+  }
   
   if (state.taxMode === 'evasion') {
     state.evadedTaxAccumulated += baseTax;
@@ -3060,6 +3136,57 @@ function ageUp() {
   });
   char.loans = char.loans.filter(l => l.paymentYears > 0);
 
+  // 10.5. Cập nhật con cái & dòng họ hàng năm
+  if (typeof processChildrenAnnualUpdates === 'function') {
+    processChildrenAnnualUpdates(char);
+  }
+  if (typeof processSocialMediaAnnualRevenue === 'function') {
+    processSocialMediaAnnualRevenue(char);
+  }
+  if (state.family.extended) {
+    let ext = state.family.extended;
+    if (ext.paternalGrandfather && ext.paternalGrandfather.alive) {
+      ext.paternalGrandfather.age++;
+      if (ext.paternalGrandfather.age >= 95 && Math.random() < 0.25) ext.paternalGrandfather.alive = false;
+    }
+    if (ext.paternalGrandmother && ext.paternalGrandmother.alive) {
+      ext.paternalGrandmother.age++;
+      if (ext.paternalGrandmother.age >= 95 && Math.random() < 0.25) ext.paternalGrandmother.alive = false;
+    }
+    if (ext.maternalGrandfather && ext.maternalGrandfather.alive) {
+      ext.maternalGrandfather.age++;
+      if (ext.maternalGrandfather.age >= 95 && Math.random() < 0.25) ext.maternalGrandfather.alive = false;
+    }
+    if (ext.maternalGrandmother && ext.maternalGrandmother.alive) {
+      ext.maternalGrandmother.age++;
+      if (ext.maternalGrandmother.age >= 95 && Math.random() < 0.25) ext.maternalGrandmother.alive = false;
+    }
+    if (ext.uncles) {
+      ext.uncles.forEach(u => {
+        if (u.alive) {
+          u.age++;
+          if (u.age >= 85 && Math.random() < 0.2) u.alive = false;
+        }
+      });
+    }
+    if (ext.aunts) {
+      ext.aunts.forEach(a => {
+        if (a.alive) {
+          a.age++;
+          if (a.age >= 85 && Math.random() < 0.2) a.alive = false;
+        }
+      });
+    }
+    if (ext.cousins) {
+      ext.cousins.forEach(c => {
+        if (c.alive) {
+          c.age++;
+          if (c.age >= 85 && Math.random() < 0.1) c.alive = false;
+        }
+      });
+    }
+  }
+
   // 11. Suy giảm sức khỏe tuổi già
   if (char.age > 45) {
     char.stats.health = Math.max(0, char.stats.health - Math.floor((char.age - 40) / 7));
@@ -3083,6 +3210,18 @@ function ageUp() {
 }
 
 function triggerDeath(reason) {
+  if (typeof executeWillOnDeath === 'function') {
+    executeWillOnDeath();
+  }
+  let takeoverBtn = document.getElementById('btn-takeover');
+  if (takeoverBtn) {
+    if (state.takeoverCandidate) {
+      takeoverBtn.style.display = "block";
+      takeoverBtn.textContent = `TIẾP QUẢN: ${state.takeoverCandidate.name} (${state.takeoverCandidate.age}t)`;
+    } else {
+      takeoverBtn.style.display = "none";
+    }
+  }
   AudioSynth.playFail();
   state.character.alive = false;
   
@@ -3964,6 +4103,21 @@ const ACTIVITIES_DATABASE = {
     color: "#f43f5e",
     items: [
       {
+        name: "💘 Ghé Trung tâm Mai mối & Hẹn hò",
+        cost: 0,
+        minAge: 18,
+        req: () => state.family.spouse === null,
+        reqDesc: "Yêu cầu Độc thân",
+        effect: () => {
+          setTimeout(() => {
+            if (typeof openDatingMatchmaker === 'function') {
+              openDatingMatchmaker();
+            }
+          }, 50);
+          return "Bạn mở ứng dụng/ghé thăm Trung tâm Mai mối để tìm đối tượng hẹn hò.";
+        }
+      },
+      {
         name: "Nhắn tin chúc buổi sáng ngọt ngào mỗi ngày",
         cost: 0,
         minAge: 16,
@@ -4296,42 +4450,51 @@ function renderSocialMediaPanel() {
   let media = state.character.socialMedia;
   let totalFollowers = 0;
   for (let key in media) {
-    totalFollowers += media[key].followers;
+    totalFollowers += media[key].followers || 0;
   }
   
   let cardsHtml = Object.keys(media).map(key => {
     let p = media[key];
-    let isVIP = p.followers > 100000 ? "⭐ VIP KOLS" : "Thành viên";
-    return `
-      <div style="background:rgba(255,255,255,0.02); padding:10px; border-radius:8px; border:1px solid var(--border-light); display:flex; justify-content:space-between; align-items:center;">
-        <div>
-          <div style="font-weight:700; font-size:0.8rem; display:flex; align-items:center; gap:6px;">
-            <span>${p.icon}</span>
-            <span>${p.platform}</span>
-          </div>
-          <div style="font-size:0.7rem; color:var(--color-text-muted); margin-top:2px;">Người theo dõi: <strong style="color:#fff; font-size:0.75rem;">${formatNumber(p.followers)}</strong></div>
-        </div>
-        <span style="font-size:0.65rem; padding:3px 6px; border-radius:4px; background:rgba(255,255,255,0.05); border:1px solid var(--border-light); color:var(--color-text-muted);">${isVIP}</span>
-      </div>
-    `;
+    let infoText = "";
+    let btnHtml = "";
+    
+    if (!p.created) {
+      infoText = '<span style="color:var(--color-text-muted);">Chưa lập kênh</span>';
+      btnHtml = '<button class="btn-mini btn-mini-buy" style="margin:0;" onclick="openSocialManagement(\'' + key + '\')">🚀 Lập kênh</button>';
+    } else {
+      let tick = p.verified ? ' <span style="color:#22d3ee;">✔️</span>' : '';
+      infoText = '<div style="font-size:0.7rem; color:var(--color-text-muted); margin-top:2px;">' +
+        'Kênh: <strong style="color:#fff;">' + p.name + '</strong>' + tick + '<br>' +
+        'Theo dõi: <strong style="color:#10b981;">' + formatNumber(p.followers) + '</strong> flws' +
+        '</div>';
+      btnHtml = '<button class="btn-mini" style="margin:0; background:rgba(34,211,238,0.15); color:#22d3ee; border:1px solid rgba(34,211,238,0.3);" onclick="openSocialManagement(\'' + key + '\')">⚙️ Quản lý</button>';
+    }
+    
+    return '<div style="background:rgba(255,255,255,0.02); padding:10px; border-radius:8px; border:1px solid var(--border-light); display:flex; justify-content:space-between; align-items:center;">' +
+      '<div>' +
+        '<div style="font-weight:700; font-size:0.8rem; display:flex; align-items:center; gap:6px;">' +
+          '<span>' + p.icon + '</span>' +
+          '<span>' + p.platform + '</span>' +
+        '</div>' +
+        infoText +
+      '</div>' +
+      btnHtml +
+    '</div>';
   }).join("");
 
-  container.innerHTML = `
-    <div style="display:flex; flex-direction:column; gap:12px; width:100%;">
-      <div class="panel-section-title" style="color:var(--color-relationships); font-size:0.95rem; font-weight:800; border-bottom:1px solid var(--border-light); padding-bottom:6px;">📱 Mạng Xã Hội Cá Nhân</div>
-      <div style="background:rgba(6, 182, 212, 0.1); border:1px solid rgba(6, 182, 212, 0.2); padding:10px; border-radius:8px; display:flex; justify-content:space-between; align-items:center;">
-        <span style="font-size:0.8rem; font-weight:700; color:var(--color-relationships);">Tổng Reach (Theo dõi):</span>
-        <strong style="font-size:0.85rem; color:#fff;">${formatNumber(totalFollowers)} flws</strong>
-      </div>
-      <div style="display:flex; flex-direction:column; gap:6px;">
-        ${cardsHtml}
-      </div>
-      
-      <div style="font-size:0.7rem; color:var(--color-text-muted); text-align:center; padding:10px; line-height:1.3; border-top:1px dashed var(--border-light); margin-top:8px;">
-        💡 Mẹo: Thực hiện đăng ảnh, video TikTok hoặc chạy quảng cáo trong Tab <strong>Hoạt động</strong> để tăng người theo dõi!
-      </div>
-    </div>
-  `;
+  container.innerHTML = '<div style="display:flex; flex-direction:column; gap:12px; width:100%;">' +
+    '<div class="panel-section-title" style="color:var(--color-relationships); font-size:0.95rem; font-weight:800; border-bottom:1px solid var(--border-light); padding-bottom:6px;">📱 Mạng Xã Hội Cá Nhân</div>' +
+    '<div style="background:rgba(6, 182, 212, 0.1); border:1px solid rgba(6, 182, 212, 0.2); padding:10px; border-radius:8px; display:flex; justify-content:space-between; align-items:center;">' +
+      '<span style="font-size:0.8rem; font-weight:700; color:var(--color-relationships);">Tổng Reach (Theo dõi):</span>' +
+      '<strong style="font-size:0.85rem; color:#fff;">' + formatNumber(totalFollowers) + ' flws</strong>' +
+    '</div>' +
+    '<div style="display:flex; flex-direction:column; gap:6px; max-height:380px; overflow-y:auto; padding-right:4px;">' +
+      cardsHtml +
+    '</div>' +
+    '<div style="font-size:0.7rem; color:var(--color-text-muted); text-align:center; padding:6px; line-height:1.3; border-top:1px dashed var(--border-light); margin-top:4px;">' +
+      '💡 Nhấp <strong>Lập kênh / Quản lý</strong> trên từng nền tảng để đăng bài, mua tích xanh, nhận affiliate Shopee, chạy Ads hoặc ký hợp đồng với MCN!' +
+    '</div>' +
+  '</div>';
 }
 
 /* ==========================================
@@ -4433,3 +4596,2601 @@ window.onload = function() {
   showStartScreen();
   EffectEngine.init();
 };
+
+function openDatingMatchmakerModal() {
+  openDatingMatchmaker();
+}
+
+
+/* ==========================================================================
+   EXTENSION: MATCHMAKING, FAMILY SIMULATOR, WILLS, INHERITANCE & FAMILY TREE
+   ========================================================================== */
+
+function openDatingMatchmakerModal() {
+  openDatingMatchmaker();
+}
+
+function initializeExtendedFamily() {
+  let fatherSurname = state.family.father ? state.family.father.name.split(' ')[0] : "Nguyễn";
+  let motherSurname = state.family.mother ? state.family.mother.name.split(' ')[0] : "Trần";
+  
+  let dadAge = state.family.father ? state.family.father.age : 40;
+  let momAge = state.family.mother ? state.family.mother.age : 38;
+  
+  state.family.extended = {
+    paternalGrandfather: {
+      name: generateNameWithSurname('Nam', fatherSurname),
+      age: dadAge + 25 + Math.floor(Math.random() * 5),
+      role: 'Ông nội',
+      alive: Math.random() < 0.35,
+      relation: 70
+    },
+    paternalGrandmother: {
+      name: generateName('Nữ'),
+      age: dadAge + 22 + Math.floor(Math.random() * 5),
+      role: 'Bà nội',
+      alive: Math.random() < 0.40,
+      relation: 75
+    },
+    maternalGrandfather: {
+      name: generateNameWithSurname('Nam', motherSurname),
+      age: momAge + 26 + Math.floor(Math.random() * 5),
+      role: 'Ông ngoại',
+      alive: Math.random() < 0.35,
+      relation: 70
+    },
+    maternalGrandmother: {
+      name: generateName('Nữ'),
+      age: momAge + 23 + Math.floor(Math.random() * 5),
+      role: 'Bà ngoại',
+      alive: Math.random() < 0.40,
+      relation: 75
+    },
+    uncles: [],
+    aunts: [],
+    cousins: []
+  };
+
+  // Chú / Bác bên nội
+  let numPatSiblings = 1 + Math.floor(Math.random() * 2);
+  for (let i = 0; i < numPatSiblings; i++) {
+    let isMale = Math.random() < 0.5;
+    let age = dadAge + (Math.random() < 0.5 ? -4 : 4);
+    if (isMale) {
+      state.family.extended.uncles.push({
+        name: generateNameWithSurname('Nam', fatherSurname),
+        age: age,
+        role: 'Bác nội',
+        job: 'Kinh doanh tự do',
+        alive: true,
+        relation: 65
+      });
+    } else {
+      state.family.extended.aunts.push({
+        name: generateName('Nữ'),
+        age: age,
+        role: 'Cô nội',
+        job: 'Nhân viên văn phòng',
+        alive: true,
+        relation: 65
+      });
+    }
+  }
+
+  // Cậu / Dì bên ngoại
+  let numMatSiblings = 1 + Math.floor(Math.random() * 2);
+  for (let i = 0; i < numMatSiblings; i++) {
+    let isMale = Math.random() < 0.5;
+    let age = momAge + (Math.random() < 0.5 ? -4 : 4);
+    if (isMale) {
+      state.family.extended.uncles.push({
+        name: generateNameWithSurname('Nam', motherSurname),
+        age: age,
+        role: 'Cậu ngoại',
+        job: 'Công chức',
+        alive: true,
+        relation: 60
+      });
+    } else {
+      state.family.extended.aunts.push({
+        name: generateName('Nữ'),
+        age: age,
+        role: 'Dì ngoại',
+        job: 'Giáo viên',
+        alive: true,
+        relation: 65
+      });
+    }
+  }
+
+  // Anh em họ
+  let numCousins = 2 + Math.floor(Math.random() * 2);
+  for (let i = 0; i < numCousins; i++) {
+    let cGender = Math.random() < 0.5 ? 'Nam' : 'Nữ';
+    let age = Math.max(2, state.character.age + Math.floor(Math.random() * 10) - 2);
+    state.family.extended.cousins.push({
+      name: generateName(cGender),
+      gender: cGender,
+      age: age,
+      role: 'Anh em họ',
+      job: age >= 22 ? 'Nhân viên' : 'Học sinh',
+      alive: true,
+      relation: 60
+    });
+  }
+}
+
+// ---------------------- DATING & MATCHMAKING ----------------------
+let currentDatingCandidate = null;
+
+function openDatingMatchmaker() {
+  openPopup('popup-dating-matchmaker');
+  let container = document.getElementById('dating-matchmaker-container');
+  if (container) {
+    container.innerHTML = `
+      <div style="text-align:center; color:var(--color-text-muted); margin-top:80px; font-size:0.8rem;">
+        <span style="font-size:3rem; display:block; margin-bottom:10px;">💘</span>
+        Chọn một phương thức bên trái để tìm kiếm mảnh ghép của bạn.
+      </div>
+    `;
+  }
+}
+
+function triggerMatchmakingSearch(mode) {
+  let char = state.character;
+  let cost = 0;
+  let modeName = "";
+  
+  if (mode === 'mai_moi') { cost = 20000000; modeName = "Trung tâm mai mối"; }
+  else if (mode === 'truyen_thong') { cost = 5000000; modeName = "Hẹn hò truyền thống"; }
+  else if (mode === 'app') { cost = 500000; modeName = "Ứng dụng hẹn hò"; }
+  else if (mode === 'du_lich') { cost = 15000000; modeName = "Du lịch kết giao"; }
+  else if (mode === 'dong_nghiep') { cost = 1000000; modeName = "Đồng nghiệp giới thiệu"; }
+  else if (mode === 'ban_hoc') { cost = 1000000; modeName = "Bạn học cũ"; }
+  else if (mode === 'nguoi_than') { cost = 2000000; modeName = "Người thân giới thiệu"; }
+  else if (mode === 'cafe') { cost = 300000; modeName = "Cà phê làm quen"; }
+  else if (mode === 'su_kien') { cost = 4000000; modeName = "Sự kiện giao lưu"; }
+  else if (mode === 'doi_tac') { cost = 5000000; modeName = "Gặp gỡ đối tác"; }
+  else if (mode === 'mxh') { cost = 200000; modeName = "Mạng xã hội"; }
+  else if (mode === 'ngau_nhien') { cost = 1000000; modeName = "Ngẫu nhiên"; }
+  else if (mode === 'tim_kiem') { cost = 2000000; modeName = "Tìm kiếm đối tượng"; }
+  
+  if (char.cash < cost) {
+    AudioSynth.playFail();
+    alert("Bạn không đủ tiền mặt cho hình thức này! Cần: " + formatNumber(cost) + " đ");
+    return;
+  }
+  
+  // Generate candidate name
+  let gender = char.gender === 'Nam' ? 'Nữ' : 'Nam';
+  let fatherSurname = state.family.father ? state.family.father.name.split(' ')[0] : "Nguyễn";
+  let candidateName = generateName(gender);
+  
+  if (mode === 'tim_kiem') {
+    let customName = prompt("Nhập họ và tên đối tượng bạn muốn tìm kiếm (Ví dụ: Nguyễn Thị Hoa, Lê Anh Tuấn, v.v.):");
+    if (customName === null) {
+      return; // Cancel search, don't deduct cost
+    }
+    customName = customName.trim();
+    if (!customName) {
+      alert("Tên tìm kiếm không hợp lệ!");
+      return;
+    }
+    candidateName = customName;
+  }
+  
+  char.cash -= cost;
+  AudioSynth.playClick();
+  
+  let suitorBg = {
+    job: "Nhân viên văn phòng",
+    parentJob: "Công chức bình dân",
+    salary: 12000000,
+    assets: 100000000,
+    dowry: 50000000
+  };
+  
+  if (char.stats.prestige > 70 || char.cash > 1000000000) {
+    let highBg = [
+      { job: "Chuyên viên Sở", parentJob: "Quan chức Tỉnh", salary: 25000000, assets: 2000000000, dowry: 500000000 },
+      { job: "Chủ thương hiệu", parentJob: "Đại gia bất động sản", salary: 80000000, assets: 10000000000, dowry: 2000000000 },
+      { job: "Bác sĩ trưởng khoa", parentJob: "Tri thức trung lưu", salary: 45000000, assets: 3000000000, dowry: 800000000 }
+    ];
+    suitorBg = highBg[Math.floor(Math.random() * highBg.length)];
+  } else {
+    let lowBg = [
+      { job: "Lao động tự do", parentJob: "Lao động phổ thông", salary: 8000000, assets: 20000000, dowry: 10000000 },
+      { job: "Giáo viên mầm non", parentJob: "Nông dân bình dân", salary: 7000000, assets: 40000000, dowry: 20000000 },
+      { job: "Kế toán viên", parentJob: "Hưu trí bình dân", salary: 11000000, assets: 150000000, dowry: 40000000 }
+    ];
+    suitorBg = lowBg[Math.floor(Math.random() * lowBg.length)];
+  }
+  
+  let personalities = ["Hiền lành", "Kiêu kỳ", "Thực dụng", "Nổi loạn"];
+  let personality = personalities[Math.floor(Math.random() * personalities.length)];
+  
+  currentDatingCandidate = {
+    name: candidateName,
+    gender: gender,
+    age: char.age + Math.floor(Math.random() * 5) - 2,
+    job: suitorBg.job,
+    parentJob: suitorBg.parentJob,
+    salary: suitorBg.salary,
+    assets: suitorBg.assets,
+    dowry: suitorBg.dowry,
+    relation: 40 + Math.floor(Math.random() * 15),
+    personality: personality,
+    iq: 70 + Math.floor(Math.random() * 25),
+    eq: 70 + Math.floor(Math.random() * 25),
+    health: 75 + Math.floor(Math.random() * 20),
+    appearance: 65 + Math.floor(Math.random() * 30),
+    isPartner: false
+  };
+  
+  // Highlight mode button active
+  document.querySelectorAll('#popup-dating-matchmaker .sidebar-tab-btn').forEach(b => b.classList.remove('active'));
+  let suffix = mode;
+  if (mode === 'mai_moi') suffix = 'matchmaker';
+  else if (mode === 'truyen_thong') suffix = 'traditional';
+  else if (mode === 'app') suffix = 'app';
+  else if (mode === 'nguoi_than') suffix = 'relatives';
+  else if (mode === 'dong_nghiep') suffix = 'colleague';
+  else if (mode === 'ban_hoc') suffix = 'alumni';
+  else if (mode === 'du_lich') suffix = 'travel';
+  else if (mode === 'cafe') suffix = 'cafe';
+  else if (mode === 'su_kien') suffix = 'event';
+  else if (mode === 'doi_tac') suffix = 'b2b';
+  else if (mode === 'mxh') suffix = 'social';
+  else if (mode === 'ngau_nhien') suffix = 'random';
+  else if (mode === 'tim_kiem') suffix = 'custom';
+  let modeBtn = document.getElementById('dating-mode-' + suffix);
+  if (modeBtn) modeBtn.classList.add('active');
+  
+  addLog(`Tìm kiếm đối tượng qua &quot;${modeName}&quot;: Gặp gỡ ${currentDatingCandidate.name}.`);
+  renderMatchmakerUI();
+  updateUI();
+}
+
+function renderMatchmakerUI() {
+  let container = document.getElementById('dating-matchmaker-container');
+  if (!container || !currentDatingCandidate) return;
+  
+  let c = currentDatingCandidate;
+  let statusText = c.isPartner ? "<span style='color:#f472b6;font-weight:bold;'>Đang hẹn hò (Người yêu)</span>" : "Người quen tìm hiểu";
+  
+  let actionsHtml = "";
+  if (!c.isPartner) {
+    actionsHtml = `
+      <button class="btn-primary" style="background:#3b82f6;" onclick="proposeDateAction('talk')">💬 Trò chuyện tìm hiểu (Free)</button>
+      <button class="btn-primary" style="background:#ec4899;" onclick="proposeDateAction('date')">🍽️ Mời đi ăn tối lãng mạn (-3.000.000 đ)</button>
+      <button class="btn-primary" style="background:#a855f7;" onclick="proposeDateAction('gift')">🎁 Tặng quà giá trị (-10.000.000 đ)</button>
+      <button class="btn-primary" style="background:#ef4444; margin-top:8px;" onclick="proposeDateAction('confess')">💘 Tỏ tình kết đôi</button>
+    `;
+  } else {
+    actionsHtml = `
+      <div style="background:rgba(236,72,153,0.1); border:1px solid rgba(236,72,153,0.3); padding:10px; border-radius:8px; text-align:center; font-weight:700; color:#f472b6; margin-bottom:10px;">
+        Hai bạn đang trong mối quan hệ tình cảm chính thức!
+      </div>
+      <button class="btn-primary" style="background:#10b981;" onclick="proposeDateAction('marry')">💍 Cầu hôn & Tổ chức đám cưới</button>
+    `;
+  }
+  
+  container.innerHTML = `
+    <div style="background:rgba(255,255,255,0.02); padding:15px; border-radius:10px; border:1px solid var(--border-light); display:flex; flex-direction:column; gap:12px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border-light); padding-bottom:8px;">
+        <h4 style="margin:0; font-size:1.1rem; color:#f472b6;">👩 ${c.name}</h4>
+        <span style="font-size:0.75rem; background:rgba(236,72,153,0.2); color:#f472b6; padding:3px 8px; border-radius:12px; font-weight:bold;">${c.personality}</span>
+      </div>
+      
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:0.75rem; line-height:1.4;">
+        <div>❖ Tuổi: <strong>${c.age} tuổi</strong></div>
+        <div>❖ Nghề nghiệp: <strong>${c.job}</strong></div>
+        <div>❖ Thu nhập: <strong>${formatNumber(c.salary)} đ/tháng</strong></div>
+        <div>❖ Gia thế: <strong>${c.parentJob}</strong></div>
+        <div>❖ Hồi môn hứa hẹn: <strong style="color:#10b981;">${formatNumber(c.dowry)} đ</strong></div>
+        <div>❖ Trạng thái: <strong>${statusText}</strong></div>
+      </div>
+      
+      <div style="background:rgba(255,255,255,0.01); border:1px dashed var(--border-light); padding:10px; border-radius:8px;">
+        <div style="font-size:0.7rem; font-weight:bold; color:var(--color-text-muted); margin-bottom:6px;">Chỉ số đối phương:</div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; font-size:0.7rem;">
+          <div>🧠 Trí tuệ: ${c.iq}%</div>
+          <div>😊 EQ: ${c.eq}%</div>
+          <div>✨ Ngoại hình: ${c.appearance}%</div>
+          <div>💞 Tình cảm: <strong style="color:#f472b6;">${c.relation}%</strong></div>
+        </div>
+      </div>
+      
+      <div style="display:flex; flex-direction:column; gap:6px; margin-top:8px;">
+        ${actionsHtml}
+      </div>
+    </div>
+  `;
+}
+
+function proposeDateAction(actionType) {
+  let char = state.character;
+  let c = currentDatingCandidate;
+  if (!c) return;
+  
+  if (actionType === 'talk') {
+    let roll = Math.random();
+    if (roll < 0.65) {
+      c.relation = Math.min(100, c.relation + 8);
+      alert("Trò chuyện hợp rơ! Đối phương mỉm cười hưởng ứng câu chuyện cười của bạn. Tình cảm +8%");
+    } else {
+      c.relation = Math.max(0, c.relation - 5);
+      alert("Nhạt nhẽo! Lỡ lời đụng trúng chủ đề kiêng kị khiến bầu không khí ngượng ngùng. Tình cảm -5%");
+    }
+  }
+  else if (actionType === 'date') {
+    if (char.cash < 3000000) { alert("Không đủ tiền mặt chiêu đãi!"); return; }
+    char.cash -= 3000000;
+    c.relation = Math.min(100, c.relation + 15);
+    alert("Bữa tối lãng mạn! Hai người dùng bữa tối vui vẻ dưới ánh nến lãng mạn. Tình cảm +15%");
+  }
+  else if (actionType === 'gift') {
+    if (char.cash < 10000000) { alert("Không đủ tiền mua quà!"); return; }
+    char.cash -= 10000000;
+    c.relation = Math.min(100, c.relation + 25);
+    alert("Bất ngờ ngập tràn! Món quà tinh tế khiến đối phương vô cùng thích thú. Tình cảm +25%");
+  }
+  else if (actionType === 'confess') {
+    let req = 65;
+    if (c.personality === 'Kiêu kỳ') req = 75;
+    if (c.personality === 'Thực dụng') req = 70;
+    
+    if (c.relation >= req) {
+      c.isPartner = true;
+      alert("TỎ TÌNH THÀNH CÔNG!\n\nChúc mừng! " + c.name + " đã gật đầu đồng ý trở thành người yêu của bạn.");
+      addLog("Tỏ tình thành công! Chính thức hẹn hò với " + c.name + ".", "POSITIVE");
+      // Add to relationship history
+      if (!state.family.relationshipHistory) state.family.relationshipHistory = [];
+      state.family.relationshipHistory.push({ name: c.name, age: c.age, job: c.job, dateYear: char.age });
+    } else {
+      c.relation = Math.max(0, c.relation - 15);
+      alert("TỎ TÌNH THẤT BẠI!\n\nĐối phương cảm thấy quá vội vàng và từ chối lời tỏ tình. Tình cảm -15%");
+    }
+  }
+  else if (actionType === 'marry') {
+    // Propose ceremony options
+    state.activeEvent = {
+      title: "LỰA CHỌN QUY MÔ ĐÁM CƯỚI GIA TỘC",
+      tag: "family",
+      desc: `Hãy chọn quy mô tổ chức đám cưới của bạn với ${c.name}:`,
+      options: [
+        {
+          text: "Đám cưới ấm cúng (Chi phí: 50 Triệu đ, Thân thiết +10, Uy tín +5)",
+          action: () => buyWeddingCeremony('cozy', c)
+        },
+        {
+          text: "Đám cưới VIP sang trọng (Chi phí: 500 Triệu đ, Thân thiết +25, Uy tín +25)",
+          action: () => buyWeddingCeremony('vip', c)
+        },
+        {
+          text: "Đám cưới Siêu Thượng Lưu Gia Tộc (Chi phí: 5 Tỷ đ, Thân thiết +50, Uy tín +75)",
+          action: () => buyWeddingCeremony('super', c)
+        },
+        {
+          text: "Hủy cầu hôn",
+          action: () => {}
+        }
+      ]
+    };
+    closePopup('popup-dating-matchmaker');
+    renderEventCard();
+    return;
+  }
+  
+  renderMatchmakerUI();
+  updateUI();
+}
+
+function buyWeddingCeremony(type, suitor) {
+  let char = state.character;
+  let cost = 50000000;
+  let relBonus = 10;
+  let prestigeBonus = 5;
+  let text = "ấm cúng";
+  
+  if (type === 'vip') {
+    cost = 500000000; relBonus = 25; prestigeBonus = 25; text = "VIP sang trọng";
+  } else if (type === 'super') {
+    cost = 5000000000; relBonus = 50; prestigeBonus = 75; text = "Siêu Thượng Lưu";
+  }
+  
+  if (char.cash < cost) {
+    AudioSynth.playFail();
+    alert("Không đủ tiền mặt để tổ chức lễ cưới!");
+    return;
+  }
+  
+  char.cash -= cost;
+  char.cash += suitor.dowry;
+  
+  state.family.spouse = {
+    name: suitor.name,
+    gender: suitor.gender,
+    age: suitor.age,
+    role: 'Vợ/Chồng',
+    job: suitor.job,
+    parentJob: suitor.parentJob,
+    salary: suitor.salary,
+    assets: suitor.assets,
+    relation: Math.min(100, suitor.relation + relBonus),
+    loveScore: Math.min(100, suitor.relation + relBonus),
+    alive: true
+  };
+  
+  char.stats.happiness = Math.min(100, char.stats.happiness + 25);
+  char.stats.prestige = Math.min(100, char.stats.prestige + prestigeBonus);
+  char.stats.relationships = Math.min(100, char.stats.relationships + 15);
+  
+  // Power marriage buffs
+  if (suitor.parentJob === "Chủ tịch Tập đoàn lớn" || suitor.parentJob === "Đại gia bất động sản") {
+    if (char.job.includes("Developer") || char.job.includes("Engineer")) {
+      char.job = "Giám đốc Công nghệ (CTO)";
+      addLog("Nhờ gia thế thông gia nâng đỡ, bạn được bổ nhiệm làm Giám đốc Công nghệ (CTO)!", "ACHIEVEMENT");
+    } else if (char.job.includes("Chuyên viên") || char.job.includes("Phòng")) {
+      char.job = "Giám đốc Điều hành Chi nhánh";
+      addLog("Gia tộc thông gia chuyển nhượng quyền lực thăng hàm cho bạn!", "ACHIEVEMENT");
+    }
+  }
+  
+  AudioSynth.playSuccess();
+  EffectEngine.triggerConfetti();
+  addLog(`Lễ cưới ${text} được tổ chức long trọng. Nhận của hồi môn cưới: +	ext{${formatNumber(suitor.dowry)}} đ.`, 'POSITIVE');
+  
+  currentDatingCandidate = null;
+  updateUI();
+}
+
+// ---------------------- ADVANCED CHILD BIRTH & EDUCATION ----------------------
+function performBirthMode(mode) {
+  let char = state.character;
+  let cost = 80000000;
+  
+  if (mode === 'natural') {
+    if (!state.family.spouse) {
+      alert("Bạn cần kết hôn trước khi có con tự nhiên!");
+      return;
+    }
+    cost = 80000000;
+  } else if (mode === 'ivf') {
+    cost = 300000000;
+  } else if (mode === 'surrogacy') {
+    cost = 1500000000;
+  } else if (mode === 'adoption') {
+    cost = 100000000;
+  }
+  
+  if (char.cash < cost) {
+    alert("Không đủ chi phí đóng tiền! Cần: " + formatNumber(cost) + " đ");
+    return;
+  }
+  
+  char.cash -= cost;
+  AudioSynth.playSuccess();
+  EffectEngine.triggerConfetti();
+  
+  let fatherSurname = state.family.father ? state.family.father.name.split(' ')[0] : "Nguyễn";
+  let childGender = Math.random() < 0.5 ? 'Nam' : 'Nữ';
+  let childName = generateNameWithSurname(childGender, fatherSurname);
+  
+  let trait = "Bình thường";
+  let iqBonus = 0, eqBonus = 0, rebBonus = 0;
+  
+  if (mode === 'ivf') {
+    let r = Math.random();
+    if (r < 0.40) trait = "Thiên tài";
+    iqBonus = 15; eqBonus = 10;
+  } else if (mode === 'adoption') {
+    trait = "Ngoan ngoãn";
+    rebBonus = -30;
+  } else {
+    let r = Math.random();
+    if (r < 0.15) trait = "Thiên tài";
+    else if (r < 0.30) trait = "Phá gia chi tử";
+  }
+  
+  let baby = {
+    name: childName,
+    gender: childGender,
+    age: 0,
+    job: "Em bé sơ sinh",
+    relation: 90,
+    health: 80,
+    iq: 50 + Math.floor(Math.random() * 30) + iqBonus,
+    eq: 50 + Math.floor(Math.random() * 30) + eqBonus,
+    talent: 30 + Math.floor(Math.random() * 40),
+    rebellionScore: Math.max(0, 30 + Math.floor(Math.random() * 30) + rebBonus),
+    educationLevel: "Trường công",
+    schoolType: "Công lập",
+    extracurriculars: [],
+    isWorking: false,
+    expense: 15000000,
+    attribute: trait,
+    allowance: "none",
+    alive: true
+  };
+  
+  state.family.children.push(baby);
+  addLog(`Chào đón con chào đời bằng phương thức ${mode === 'natural' ? 'tự nhiên' : mode === 'ivf' ? 'IVF khoa học' : mode === 'surrogacy' ? 'mang thai hộ' : 'nhận con nuôi'}. Đặt tên con là ${childName}. Tố chất: ${trait}.`, 'POSITIVE');
+  updateUI();
+}
+
+function processChildrenAnnualUpdates(char) {
+  if (!state.family.children) return;
+  
+  state.family.children.forEach((child, index) => {
+    if (!child.alive) return;
+    
+    child.age++;
+    
+    // Tinh toán chi phí
+    let tuition = 15000000;
+    if (child.schoolType === "Tư thục") tuition = 40000000;
+    else if (child.schoolType === "Quốc tế") tuition = 100000000;
+    
+    if (child.age >= 18) {
+      if (child.schoolType === "Du học") tuition = 300000000;
+      else tuition = tuition * 2; // đại học gấp đôi học phí
+    }
+    
+    let extraCosts = 0;
+    child.extracurriculars = child.extracurriculars || [];
+    if (child.extracurriculars.includes("piano")) extraCosts += 15000000;
+    if (child.extracurriculars.includes("coding")) extraCosts += 25000000;
+    if (child.extracurriculars.includes("martial")) extraCosts += 10000000;
+    if (child.extracurriculars.includes("debate")) extraCosts += 12000000;
+    
+    let allowanceCost = 0;
+    child.allowance = child.allowance || "none";
+    if (child.allowance === "low") {
+      allowanceCost = 5000000;
+      child.relation = Math.min(100, child.relation + 2);
+    } else if (child.allowance === "high") {
+      allowanceCost = 20000000;
+      child.relation = Math.min(100, child.relation + 8);
+      child.rebellionScore = Math.min(100, child.rebellionScore + 5);
+    } else {
+      child.relation = Math.max(0, child.relation - 3);
+      child.rebellionScore = Math.min(100, child.rebellionScore + 2);
+    }
+    
+    let totalExpense = tuition + extraCosts + allowanceCost;
+    child.expense = totalExpense;
+    char.cash = Math.max(0, char.cash - totalExpense);
+    
+    // Tăng trưởng chỉ số dựa trên môi trường học
+    child.iq = child.iq || 50;
+    child.eq = child.eq || 50;
+    child.health = child.health || 80;
+    child.talent = child.talent || 30;
+    child.rebellionScore = child.rebellionScore || 30;
+    
+    child.iq += 1; child.eq += 1; child.health += 1;
+    
+    if (child.schoolType === "Công lập") {
+      child.iq += 1; child.eq += 1;
+    } else if (child.schoolType === "Tư thục") {
+      child.iq += 2; child.eq += 1; child.talent += 1;
+    } else if (child.schoolType === "Quốc tế" || child.schoolType === "Du học") {
+      child.iq += 3; child.eq += 3; child.talent += 2;
+    }
+    
+    // Ngoại khóa bổ trợ
+    if (child.extracurriculars.includes("piano")) { child.eq += 2; child.talent += 2; }
+    if (child.extracurriculars.includes("coding")) { child.iq += 3; child.talent += 3; }
+    if (child.extracurriculars.includes("martial")) { child.health += 4; child.rebellionScore = Math.max(0, child.rebellionScore - 4); }
+    if (child.extracurriculars.includes("debate")) { child.iq += 2; child.eq += 3; }
+    
+    // Cap stats
+    child.iq = Math.min(100, child.iq);
+    child.eq = Math.min(100, child.eq);
+    child.health = Math.min(100, child.health);
+    child.talent = Math.min(100, child.talent);
+    child.rebellionScore = Math.min(100, child.rebellionScore);
+    
+    // Định hướng nghề nghiệp khi đến tuổi trưởng thành
+    if (child.age === 18) {
+      child.job = "Sinh viên";
+      addLog(`Con của bạn (${child.name}) tốt nghiệp THPT và thi đỗ Đại học!`, 'POSITIVE');
+    }
+    else if (child.age === 22) {
+      child.isWorking = true;
+      if (child.attribute === "Thiên tài" || (child.iq > 80 && child.talent > 70)) {
+        child.job = "Kỹ sư AI Big Tech";
+        char.stats.prestige = Math.min(100, char.stats.prestige + 20);
+        addLog(`Thành tựu xuất sắc: Con bạn ${child.name} tốt nghiệp hạng ưu và được tuyển vào Big Tech làm Kỹ sư AI! Dòng họ rạng danh! `, 'ACHIEVEMENT');
+        EffectEngine.triggerConfetti();
+      } else if (child.rebellionScore > 75) {
+        child.job = "Kinh doanh tiệm nét / Bán hàng tự do";
+        addLog(`Con bạn ${child.name} ra trường tự mở tiệm kinh doanh tự do, khá ngổ ngáo.`);
+      } else {
+        child.job = "Nhân viên văn phòng";
+        addLog(`Con bạn ${child.name} tốt nghiệp và đi làm nhân viên văn phòng tại TP.HCM.`);
+      }
+    }
+    
+    // Event loop: Rebellion (Báo nợ)
+    if (child.age >= 12 && child.age <= 25 && child.rebellionScore > 75 && Math.random() < 0.20 && !state.activeEvent) {
+      let damageDebt = 150000000;
+      if (child.attribute === "Phá gia chi tử") damageDebt = 1000000000;
+      
+      state.activeEvent = {
+        title: `CON BÁO NỢ: ${child.name.toUpperCase()} ĐÒI NỢ GIA TỘC`,
+        tag: "danger",
+        desc: `Đau đầu! Đứa con nổi loạn ${child.name} quậy phá báo nợ cá độ, đua xe phá hỏng tài sản người khác và bị xã hội đen đến đòi số tiền nợ ${formatNumber(damageDebt)} đ.`,
+        options: [
+          {
+            text: `Trả nợ cứu con nốt lần này (-${formatNumber(damageDebt)} đ)`,
+            action: () => {
+              if (char.cash < damageDebt) {
+                char.cash = 0;
+                child.relation = Math.max(0, child.relation - 20);
+                char.stats.prestige = Math.max(5, char.stats.prestige - 20);
+                addLog("Gia tộc suy sụp! Bạn không đủ tiền trả nợ cho con, gia phong bại hoại.", 'NEGATIVE');
+              } else {
+                char.cash -= damageDebt;
+                child.rebellionScore = Math.max(0, child.rebellionScore - 30);
+                child.relation = Math.min(100, child.relation + 15);
+                addLog(`Bạn rút ${formatNumber(damageDebt)} đ trả nợ đền bù cứu con thoát khỏi vòng lao lý.`, 'NEGATIVE');
+              }
+            }
+          },
+          {
+            text: "Dùng quyền lực trấn áp giang hồ (Cần vị thế Công an / Chánh án, -30 Tr bôi trơn)",
+            action: () => {
+              let hasPower = char.job.includes("Công an") || char.job.includes("Chánh án") || char.job.includes("Bí thư") || char.job.includes("Cảnh sát");
+              if (!hasPower) {
+                alert("Bạn không đủ thế lực hành chính để giải quyết án này!");
+                return;
+              }
+              char.cash = Math.max(0, char.cash - 30000000);
+              char.stats.integrity = Math.max(5, char.stats.integrity - 20);
+              child.rebellionScore = Math.max(0, child.rebellionScore - 15);
+              addLog("Bạn dùng thế lực bảo kê ém nhẹm vụ việc của con, suy giảm Liêm chính.", 'NEGATIVE');
+            }
+          },
+          {
+            text: "Tuyên bố từ con gạch tên khỏi gia phả, trục xuất khỏi gia đình",
+            action: () => {
+              state.family.children = state.family.children.filter(c => c.name !== child.name);
+              char.stats.happiness = Math.max(5, char.stats.happiness - 25);
+              addLog(`Bạn tuyên bố cắt đứt quan hệ huyết thống và trục xuất con phá gia ${child.name} khỏi gia đình.`, 'NEGATIVE');
+            }
+          }
+        ]
+      };
+      renderEventCard();
+    }
+    
+    // Event loop: Achievement (Thiên tài lập công)
+    if (child.age >= 12 && child.age <= 22 && child.rebellionScore < 25 && child.iq > 80 && Math.random() < 0.15 && !state.activeEvent) {
+      state.activeEvent = {
+        title: `TIN VUI HỌC TẬP: ${child.name.toUpperCase()} THI ĐẠT ĐIỂM CAO`,
+        tag: "family",
+        desc: `Học giỏi ngoan ngoãn! Con bạn ${child.name} giành giải Nhất học sinh giỏi cấp Quốc gia và nhận được học bổng hỗ trợ ${formatNumber(50000000)} đ.`,
+        options: [
+          {
+            text: "Thưởng thêm cho con để khích lệ (-20 Triệu đ)",
+            action: () => {
+              char.cash = Math.max(0, char.cash - 20000000);
+              char.cash += 50000000;
+              child.relation = Math.min(100, child.relation + 20);
+              child.iq = Math.min(100, child.iq + 5);
+              char.stats.prestige = Math.min(100, char.stats.prestige + 10);
+              addLog(`Khen thưởng khích lệ con ${child.name} tiếp tục học tập phấn đấu.`, 'POSITIVE');
+              EffectEngine.triggerConfetti();
+            }
+          },
+          {
+            text: "Tích trữ toàn bộ tiền học bổng vào quỹ gia đình (+50 Triệu đ)",
+            action: () => {
+              char.cash += 50000000;
+              child.relation = Math.max(0, child.relation - 5);
+              addLog(`Thu nhận tiền thưởng học bổng của con sung vào quỹ gia đình.`, 'POSITIVE');
+            }
+          }
+        ]
+      };
+      renderEventCard();
+    }
+  });
+}
+
+// ---------------------- DETAILS ON FAMILY MEMBER ACTIONS ----------------------
+let selectedFamilyMemberRole = null;
+
+function viewFamilyMemberDetails(role) {
+  selectedFamilyMemberRole = role;
+  openPopup('popup-family-member-actions');
+  
+  let target = null;
+  if (role === 'Bố') target = state.family.father;
+  else if (role === 'Mẹ') target = state.family.mother;
+  else if (role === 'Vợ/Chồng') target = state.family.spouse;
+  else if (role.startsWith('Con')) {
+    let index = parseInt(role.split('-')[1]);
+    target = state.family.children[index];
+  } else {
+    // Sibling
+    target = state.family.siblings.find(s => s.role === role || s.name === role);
+  }
+  
+  if (!target) return;
+  
+  // Render Left Info Column
+  let infoEl = document.getElementById('family-member-profile-info');
+  let statusText = target.alive ? "<span style='color:#10b981;font-weight:bold;'>Khỏe mạnh</span>" : "<span style='color:#ef4444;'>Đã mất</span>";
+  
+  let attrHtml = "";
+  if (target.iq !== undefined) {
+    attrHtml = `
+      <div style="margin-top:6px; font-size:0.7rem; color:var(--color-text-muted);">
+        <div>🧠 Trí tuệ: ${target.iq}%</div>
+        <div>😊 EQ: ${target.eq}%</div>
+        <div>✨ Tài năng: ${target.talent}%</div>
+        <div>🔥 Độ báo nợ: ${target.rebellionScore}%</div>
+      </div>
+    `;
+  }
+  
+  infoEl.innerHTML = `
+    <div style="text-align:center; font-size:3rem; margin-bottom:5px;">${target.gender === 'Nữ' ? '👩' : '👨'}</div>
+    <div style="font-weight:700; color:#fff; text-align:center; font-size:0.85rem;">${target.name}</div>
+    <div style="font-size:0.7rem; color:var(--color-text-muted); text-align:center; margin-bottom:10px;">${role}</div>
+    
+    <div style="font-size:0.72rem; display:flex; flex-direction:column; gap:4px; border-top:1px solid var(--border-light); padding-top:8px;">
+      <div>❖ Tuổi: <strong>${target.age} tuổi</strong></div>
+      <div>❖ Nghề nghiệp: <strong>${target.job || "Không có"}</strong></div>
+      <div>❖ Sức khỏe: ${statusText}</div>
+      <div>❖ Thân thiết: <strong style="color:#60a5fa;">${target.relation}%</strong></div>
+    </div>
+    ${attrHtml}
+  `;
+  
+  // Render Right Actions Column
+  let actionsEl = document.getElementById('family-member-actions-container');
+  actionsEl.innerHTML = "";
+  
+  if (!target.alive) {
+    actionsEl.innerHTML = "<div style='text-align:center; color:var(--color-text-muted); margin-top:50px;'>Người này đã mất. Thành kính phân ưu.</div>";
+    return;
+  }
+  
+  // Base actions
+  let html = `
+    <button class="btn-primary" style="background:rgba(59, 130, 246, 0.15); color:#60a5fa; border:1px solid rgba(59, 130, 246, 0.3); margin:0;" onclick="interactMemberAction('talk')">💬 Trò chuyện tâm sự (+8% Thân thiết)</button>
+    <button class="btn-primary" style="background:rgba(16, 185, 129, 0.15); color:#34d399; border:1px solid rgba(16, 185, 129, 0.3); margin:0;" onclick="interactMemberAction('gift_dior')">💄 Tặng son môi cao cấp Dior (-2.000.000 đ)</button>
+    <button class="btn-primary" style="background:rgba(234, 179, 8, 0.15); color:#fbbf24; border:1px solid rgba(234, 179, 8, 0.3); margin:0;" onclick="interactMemberAction('gift_rolex')">⌚ Tặng đồng hồ vàng Rolex (-200.000.000 đ)</button>
+  `;
+  
+  // Specific child actions
+  if (role.startsWith('Con')) {
+    let index = parseInt(role.split('-')[1]);
+    let child = state.family.children[index];
+    
+    let schoolSelectHtml = "";
+    if (child.age < 18) {
+      schoolSelectHtml = `
+        <div class="form-group" style="margin-top:6px;">
+          <label style="font-size:0.65rem; font-weight:700; color:var(--color-text-muted);">MÔI TRƯỜNG GIÁO DỤC:</label>
+          <select class="form-select" style="font-size:0.7rem; padding:4px;" onchange="changeChildSchoolType(${index}, this.value)">
+            <option value="Công lập" ${child.schoolType === 'Công lập' ? 'selected' : ''}>Trường công lập (15 Tr/năm)</option>
+            <option value="Tư thục" ${child.schoolType === 'Tư thục' ? 'selected' : ''}>Tư thục chất lượng cao (40 Tr/năm)</option>
+            <option value="Quốc tế" ${child.schoolType === 'Quốc tế' ? 'selected' : ''}>Quốc tế song ngữ (100 Tr/năm)</option>
+          </select>
+        </div>
+      `;
+    } else if (child.age >= 18 && child.age < 22) {
+      schoolSelectHtml = `
+        <div class="form-group" style="margin-top:6px;">
+          <label style="font-size:0.65rem; font-weight:700; color:var(--color-text-muted);">ĐỊNH HƯỚNG ĐẠI HỌC:</label>
+          <select class="form-select" style="font-size:0.7rem; padding:4px;" onchange="changeChildSchoolType(${index}, this.value)">
+            <option value="Công lập" ${child.schoolType === 'Công lập' ? 'selected' : ''}>Đại học trong nước (30 Tr/năm)</option>
+            <option value="Tư thục" ${child.schoolType === 'Tư thục' ? 'selected' : ''}>Đại học Tư thục lớn (80 Tr/năm)</option>
+            <option value="Du học" ${child.schoolType === 'Du học' ? 'selected' : ''}>Liên kết du học nước ngoài (300 Tr/năm)</option>
+          </select>
+        </div>
+      `;
+    }
+    
+    let extraCheckboxesHtml = "";
+    if (child.age >= 5 && child.age < 18) {
+      extraCheckboxesHtml = `
+        <div style="background:rgba(255,255,255,0.01); border:1px solid var(--border-light); padding:8px; border-radius:6px; margin-top:8px;">
+          <label style="font-size:0.65rem; font-weight:700; color:var(--color-text-muted); display:block; margin-bottom:4px;">LỚP NGOẠI KHÓA BỔ TRỢ:</label>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; font-size:0.68rem;">
+            <label><input type="checkbox" ${child.extracurriculars.includes('piano') ? 'checked' : ''} onchange="toggleChildExtra(${index}, 'piano')"> 🎹 Đàn Piano (+15M)</label>
+            <label><input type="checkbox" ${child.extracurriculars.includes('coding') ? 'checked' : ''} onchange="toggleChildExtra(${index}, 'coding')"> 🤖 Robot & Coding (+25M)</label>
+            <label><input type="checkbox" ${child.extracurriculars.includes('martial') ? 'checked' : ''} onchange="toggleChildExtra(${index}, 'martial')"> 🥋 Võ cổ truyền (+10M)</label>
+            <label><input type="checkbox" ${child.extracurriculars.includes('debate') ? 'checked' : ''} onchange="toggleChildExtra(${index}, 'debate')"> 🗣️ Tranh biện tiếng Anh (+12M)</label>
+          </div>
+        </div>
+      `;
+    }
+    
+    let allowanceHtml = `
+      <div class="form-group" style="margin-top:6px;">
+        <label style="font-size:0.65rem; font-weight:700; color:var(--color-text-muted);">CẤP TIỀN TIÊU VẶT HÀNG NĂM:</label>
+        <select class="form-select" style="font-size:0.7rem; padding:4px;" onchange="changeChildAllowance(${index}, this.value)">
+          <option value="none" ${child.allowance === 'none' ? 'selected' : ''}>Không cho tiền (Quan hệ -3%, Báo nợ +2%)</option>
+          <option value="low" ${child.allowance === 'low' ? 'selected' : ''}>Phụ cấp trung lưu (5 Tr/năm, Thân thiết +2%)</option>
+          <option value="high" ${child.allowance === 'high' ? 'selected' : ''}>Cấp cực nhiều (20 Tr/năm, Báo nợ +5%, Thân thiết +8%)</option>
+        </select>
+      </div>
+    `;
+    
+    html = `
+      ${html}
+      <hr style="border:1px dashed var(--border-light); margin:8px 0;">
+      ${schoolSelectHtml}
+      ${extraCheckboxesHtml}
+      ${allowanceHtml}
+    `;
+  }
+  
+  actionsEl.innerHTML = html;
+}
+
+function interactMemberAction(action) {
+  let char = state.character;
+  let role = selectedFamilyMemberRole;
+  
+  let target = null;
+  if (role === 'Bố') target = state.family.father;
+  else if (role === 'Mẹ') target = state.family.mother;
+  else if (role === 'Vợ/Chồng') target = state.family.spouse;
+  else if (role.startsWith('Con')) {
+    let index = parseInt(role.split('-')[1]);
+    target = state.family.children[index];
+  } else {
+    target = state.family.siblings.find(s => s.role === role || s.name === role);
+  }
+  
+  if (!target) return;
+  
+  if (action === 'talk') {
+    target.relation = Math.min(100, target.relation + 8);
+    AudioSynth.playSuccess();
+    addLog(`Bạn dành thời gian trò chuyện sẻ chia tâm tư với ${target.name} (${role}).`);
+  }
+  else if (action === 'gift_dior') {
+    if (char.cash < 2000000) { alert("Không đủ tiền mặt!"); return; }
+    char.cash -= 2000000;
+    target.relation = Math.min(100, target.relation + 12);
+    AudioSynth.playCoin();
+    addLog(`Bạn tặng thỏi son Dior cao cấp trị giá 2 Triệu đ cho ${target.name} (${role}).`, 'POSITIVE');
+  }
+  else if (action === 'gift_rolex') {
+    if (char.cash < 200000000) { alert("Không đủ tiền mặt!"); return; }
+    char.cash -= 200000000;
+    target.relation = Math.min(100, target.relation + 40);
+    AudioSynth.playCoin();
+    EffectEngine.triggerConfetti();
+    addLog(`Quà xa xỉ! Bạn tặng chiếc đồng hồ Rolex Thụy Sĩ trị giá 200 Triệu đ cho ${target.name} (${role}).`, 'POSITIVE');
+  }
+  
+  viewFamilyMemberDetails(role);
+  updateUI();
+}
+
+function changeChildSchoolType(index, type) {
+  let child = state.family.children[index];
+  if (!child) return;
+  child.schoolType = type;
+  addLog(`Thay đổi định hướng môi trường học của con ${child.name} thành ${type}.`);
+  viewFamilyMemberDetails('Con-' + index);
+  updateUI();
+}
+
+function toggleChildExtra(index, extra) {
+  let child = state.family.children[index];
+  if (!child) return;
+  child.extracurriculars = child.extracurriculars || [];
+  let idx = child.extracurriculars.indexOf(extra);
+  if (idx === -1) {
+    child.extracurriculars.push(extra);
+    addLog(`Đăng ký lớp học ngoại khóa ${extra === 'piano' ? 'Đàn Piano' : extra === 'coding' ? 'Robotics & Lập trình' : extra === 'martial' ? 'Võ cổ truyền' : 'Tranh biện'} cho con ${child.name}.`);
+  } else {
+    child.extracurriculars.splice(idx, 1);
+    addLog(`Hủy lớp học ngoại khóa ${extra} của con ${child.name}.`);
+  }
+  viewFamilyMemberDetails('Con-' + index);
+  updateUI();
+}
+
+function changeChildAllowance(index, val) {
+  let child = state.family.children[index];
+  if (!child) return;
+  child.allowance = val;
+  addLog(`Điều chỉnh mức phụ cấp của con ${child.name} sang: ${val === 'none' ? 'Không phụ cấp' : val === 'low' ? 'Trung cấp' : 'Cao cấp'}.`);
+  viewFamilyMemberDetails('Con-' + index);
+  updateUI();
+}
+
+// Override renderFamilyList to list indices
+function renderFamilyList() {
+  let container = document.getElementById('family-list');
+  if (!container) return;
+  container.innerHTML = "";
+  
+  let createRow = (name, role, status, rel, detailsHtml = "", clickRole = "") => {
+    let relCard = document.createElement('div');
+    relCard.className = "relationship-card";
+    relCard.innerHTML = `
+      <div class="rel-header">
+        <span>${name} (${role})</span>
+        <span>${status}</span>
+      </div>
+      <div class="rel-details">
+        <span>Thân thiết: ${rel}%</span>
+        ${detailsHtml}
+        <div class="rel-actions">
+          <button class="btn-mini btn-mini-buy" onclick="viewFamilyMemberDetails('${clickRole || role}')">Tương tác chi tiết</button>
+        </div>
+      </div>
+    `;
+    return relCard;
+  };
+
+  let fam = state.family;
+  if (fam.father) {
+    container.appendChild(createRow(fam.father.name, 'Bố', `${fam.father.age} tuổi - ${fam.father.job}`, fam.father.relation, "", "Bố"));
+  }
+  if (fam.mother) {
+    container.appendChild(createRow(fam.mother.name, 'Mẹ', `${fam.mother.age} tuổi - ${fam.mother.job}`, fam.mother.relation, "", "Mẹ"));
+  }
+  
+  if (fam.siblings) {
+    fam.siblings.forEach(sib => {
+      container.appendChild(createRow(sib.name, sib.role, `${sib.age} tuổi - ${sib.job}`, sib.relation, "", sib.role));
+    });
+  }
+
+  if (fam.spouse) {
+    let spouseDetail = `<div style="font-size:0.7rem;color:var(--color-text-muted);margin:4px 0;">Thông gia: ${fam.spouse.parentJob} | Hồi môn: ${formatNumber(fam.spouse.dowry)} đ</div>`;
+    container.appendChild(createRow(fam.spouse.name, 'Vợ/Chồng', `${fam.spouse.age} tuổi - ${fam.spouse.job}`, fam.spouse.relation, spouseDetail, "Vợ/Chồng"));
+    document.getElementById('btn-have-baby').style.display = "block";
+  } else {
+    document.getElementById('btn-have-baby').style.display = "none";
+  }
+
+  if (fam.children) {
+    fam.children.forEach((child, index) => {
+      let extraText = child.extracurriculars && child.extracurriculars.length > 0 ? " | Ngoại khóa: " + child.extracurriculars.join(", ") : "";
+      let childInfo = `
+        <div style="font-size:0.7rem; margin-top:2px;">
+          <div>Tố chất: <strong style="color:var(--color-integrity);">${child.attribute}</strong></div>
+          <div>Môi trường: ${child.schoolType}${extraText}</div>
+        </div>
+      `;
+      container.appendChild(createRow(child.name, `Con ${child.gender === 'Nam' ? 'trai' : 'gái'}`, `${child.age} tuổi - ${child.job}`, child.relation, childInfo, 'Con-' + index));
+    });
+  }
+}
+
+// ---------------------- WILLS & INHERITANCE ----------------------
+function openInheritanceWill() {
+  openPopup('popup-inheritance-will');
+  let char = state.character;
+  
+  // Calculate total wealth
+  let total = char.cash + state.assets.gold * state.nationalStats.goldPrice / 10 + state.assets.usd * state.nationalStats.usdPrice;
+  if (state.assets.realEstate) {
+    total += state.assets.realEstate.reduce((sum, p) => sum + (p.currentPrice || p.price), 0);
+  }
+  
+  document.getElementById('will-total-assets-val').textContent = formatNumber(total) + " đ";
+  
+  // Load values
+  char.will = char.will || { beneficiary: "none", splitShares: 0, splitRealEstate: 0, splitCash: 0, splitGold: 0 };
+  document.getElementById('will-beneficiary-select').value = char.will.beneficiary || "none";
+  document.getElementById('will-split-shares').value = char.will.splitShares || 0;
+  document.getElementById('will-split-realestate').value = char.will.splitRealEstate || 0;
+  document.getElementById('will-split-cash').value = char.will.splitCash || 0;
+  document.getElementById('will-split-gold').value = char.will.splitGold || 0;
+}
+
+function updateWillSplitUI() {
+  // Can add custom logic if needed, right now inputs handle splits
+}
+
+function saveWillAndInheritance() {
+  let char = state.character;
+  let beneficiary = document.getElementById('will-beneficiary-select').value;
+  let splitShares = parseInt(document.getElementById('will-split-shares').value) || 0;
+  let splitRealEstate = parseInt(document.getElementById('will-split-realestate').value) || 0;
+  let splitCash = parseInt(document.getElementById('will-split-cash').value) || 0;
+  let splitGold = parseInt(document.getElementById('will-split-gold').value) || 0;
+  
+  if (splitShares + splitRealEstate + splitCash + splitGold > 100) {
+    alert("Tổng tỷ lệ chia tài sản chuyển ngay không được vượt quá 100%!");
+    return;
+  }
+  
+  char.will = {
+    beneficiary: beneficiary,
+    splitShares: splitShares,
+    splitRealEstate: splitRealEstate,
+    splitCash: splitCash,
+    splitGold: splitGold
+  };
+  
+  // Perform immediate transfers if splits > 0
+  let detailsText = [];
+  let heir = null;
+  if (beneficiary === 'spouse' && state.family.spouse) heir = state.family.spouse;
+  else if (beneficiary === 'children' && state.family.children && state.family.children.length > 0) heir = state.family.children[0]; // oldest/first child
+  
+  if (heir) {
+    if (splitCash > 0 && char.cash > 0) {
+      let cashAmt = Math.round(char.cash * (splitCash / 100));
+      char.cash -= cashAmt;
+      heir.wealth = (heir.wealth || 0) + cashAmt;
+      detailsText.push("Chuyển " + formatNumber(cashAmt) + " đ tiền mặt");
+    }
+    if (splitGold > 0 && state.assets.gold > 0) {
+      let goldAmt = Math.round(state.assets.gold * (splitGold / 100));
+      state.assets.gold -= goldAmt;
+      detailsText.push("Chuyển " + goldAmt + " lượng vàng SJC");
+    }
+    if (splitRealEstate > 0 && state.assets.realEstate && state.assets.realEstate.length > 0) {
+      // Transfer first property or portion of it
+      let prop = state.assets.realEstate[0];
+      if (prop) {
+        state.assets.realEstate.shift();
+        heir.realEstate = heir.realEstate || [];
+        heir.realEstate.push(prop);
+        detailsText.push("Chuyển nhượng bất động sản: " + prop.name);
+      }
+    }
+  }
+  
+  AudioSynth.playSuccess();
+  closePopup('popup-inheritance-will');
+  
+  let msg = "Lập di chúc thành công, chỉ định người thừa kế: " + (beneficiary === 'spouse' ? 'Vợ/Chồng' : beneficiary === 'children' ? 'Các con' : beneficiary === 'parents' ? 'Bố mẹ' : beneficiary === 'charity' ? 'Từ thiện 100%' : 'Chưa chỉ định');
+  if (detailsText.length > 0) {
+    msg += ". Chuyển nhượng ngay: " + detailsText.join(", ");
+  }
+  addLog(msg, 'POSITIVE');
+  updateUI();
+}
+
+function executeWillOnDeath() {
+  let char = state.character;
+  char.will = char.will || { beneficiary: "none", splitShares: 0, splitRealEstate: 0, splitCash: 0, splitGold: 0 };
+  let beneficiary = char.will.beneficiary;
+  
+  let totalEstate = char.cash;
+  let message = "";
+  
+  if (beneficiary === 'spouse' && state.family.spouse && state.family.spouse.alive) {
+    state.family.spouse.wealth = (state.family.spouse.wealth || 0) + char.cash;
+    state.takeoverCandidate = state.family.spouse;
+    message = `Toàn bộ tài sản tiền mặt ${formatNumber(char.cash)} đ và di vật được chuyển giao thừa kế cho Vợ/Chồng (${state.family.spouse.name}).`;
+  }
+  else if (beneficiary === 'children' && state.family.children && state.family.children.length > 0) {
+    let aliveChildren = state.family.children.filter(c => c.alive);
+    if (aliveChildren.length > 0) {
+      let portion = Math.round(char.cash / aliveChildren.length);
+      aliveChildren.forEach(c => c.wealth = (c.wealth || 0) + portion);
+      state.takeoverCandidate = aliveChildren[0]; // oldest/first child
+      message = `Tài sản thừa kế ${formatNumber(char.cash)} đ được chia đều cho ${aliveChildren.length} đứa con của bạn. Con cả ${aliveChildren[0].name} nhận thừa kế chính.`;
+    }
+  }
+  else if (beneficiary === 'charity') {
+    char.totalDonated = (char.totalDonated || 0) + char.cash;
+    char.cash = 0;
+    state.takeoverCandidate = null;
+    message = "Bạn hiến dâng toàn bộ tài sản tích lũy cho Ủy ban Mặt trận Tổ quốc làm từ thiện giúp đỡ đồng bào nghèo.";
+  }
+  else {
+    // Default law: Split among spouse and children
+    let heirs = [];
+    if (state.family.spouse && state.family.spouse.alive) heirs.push(state.family.spouse);
+    if (state.family.children) {
+      state.family.children.forEach(c => { if (c.alive) heirs.push(c); });
+    }
+    
+    if (heirs.length > 0) {
+      let portion = Math.round(char.cash / heirs.length);
+      heirs.forEach(h => h.wealth = (h.wealth || 0) + portion);
+      state.takeoverCandidate = heirs[0];
+      message = `Không lập di chúc trước đó. Tài sản ${formatNumber(char.cash)} đ được phân chia đều cho người thân theo pháp luật Việt Nam. Người nhận thừa kế chính: ${heirs[0].name}.`;
+    } else {
+      state.takeoverCandidate = null;
+      message = "Không có người thừa kế nào còn sống. Toàn bộ tài sản vô chủ thuộc về công quỹ Nhà nước.";
+    }
+  }
+  
+  if (message) {
+    alert("DI CHÚC THỪA KẾ THỰC THI!\n\n" + message);
+    addLog(message, 'ACHIEVEMENT');
+  }
+}
+
+function takeoverInheritor() {
+  if (!state.takeoverCandidate) return;
+  let heir = state.takeoverCandidate;
+  let char = state.character;
+  
+  let oldName = char.name;
+  let oldAge = char.age;
+  
+  // Carry over cash
+  let inheritedCash = heir.wealth || 0;
+  
+  char.name = heir.name;
+  char.gender = heir.gender || "Nam";
+  char.age = heir.age;
+  char.alive = true;
+  char.jail = false;
+  char.cash = inheritedCash;
+  char.cv = { education: [], jobs: [], assetsHistory: [] };
+  char.timeline = [];
+  char.logs = [];
+  
+  char.dna = {
+    iq: heir.iq || 90,
+    eq: heir.eq || 90,
+    height: 170,
+    weight: 60,
+    appearance: heir.appearance || 70,
+    health: heir.health || 80
+  };
+  
+  char.stats = {
+    happiness: 80,
+    health: heir.health || 80,
+    intellect: heir.iq || 90,
+    appearance: heir.appearance || 70,
+    prestige: 30,
+    integrity: 80,
+    relationships: 55
+  };
+  
+  char.job = heir.job || "Lao động tự do";
+  char.education = heir.age >= 22 ? "Đại học" : (heir.age >= 18 ? "Tốt nghiệp THPT" : "Đang đi học");
+  
+  // Set family for new generation
+  if (heir.role === 'Vợ/Chồng') {
+    state.family.spouse = null;
+    // Children remain children
+  } else {
+    // Child takes over
+    state.family.father = { name: oldName, age: oldAge, role: 'Bố', alive: false, relation: 100, job: char.job };
+    state.family.mother = { name: "Mẹ hiền", age: oldAge - 2, role: 'Mẹ', alive: false, relation: 100, job: "Nội trợ" };
+    
+    // Siblings are other children
+    let otherKids = state.family.children.filter(c => c.name !== heir.name);
+    state.family.siblings = otherKids.map(c => ({
+      name: c.name,
+      gender: c.gender,
+      age: c.age,
+      job: c.job,
+      relation: 80,
+      role: c.gender === 'Nam' ? 'Em trai' : 'Em gái',
+      alive: true
+    }));
+    
+    state.family.spouse = null;
+    state.family.children = [];
+  }
+  
+  char.will = { beneficiary: "none", splitShares: 0, splitRealEstate: 0, splitCash: 0, splitGold: 0 };
+  state.takeoverCandidate = null;
+  
+  // Show screen
+  document.getElementById('gameover-screen').classList.remove('active');
+  document.getElementById('main-screen').classList.add('active');
+  document.getElementById('log-stream').innerHTML = "";
+  
+  addLog(`BẮT ĐẦU CHƯƠNG MỚI: Nhập vai ${char.name} thừa kế dòng tộc gia đình!`, 'ACHIEVEMENT');
+  
+  updateUI();
+}
+
+// ---------------------- GRAPHICAL FAMILY TREE ----------------------
+function openFamilyTree() {
+  openPopup('popup-family-tree');
+  renderFamilyTree();
+}
+
+function renderFamilyTree() {
+  let container = document.getElementById('family-tree-visual-container');
+  if (!container) return;
+  
+  let fam = state.family;
+  
+  // Build Generation 1: Grandparents
+  let ext = fam.extended || { paternalGrandfather: null, paternalGrandmother: null, maternalGrandfather: null, maternalGrandmother: null, uncles: [], aunts: [], cousins: [] };
+  
+  let gpPaternalHtml = `
+    <div style="display:flex; gap:10px; justify-content:center;">
+      ${renderTreeNode(ext.paternalGrandfather, 'Ông nội (Bố đẻ của Bố)', 'gp-pat-gf')}
+      ${renderTreeNode(ext.paternalGrandmother, 'Bà nội (Mẹ đẻ của Bố)', 'gp-pat-gm')}
+    </div>
+  `;
+  
+  let gpMaternalHtml = `
+    <div style="display:flex; gap:10px; justify-content:center;">
+      ${renderTreeNode(ext.maternalGrandfather, 'Ông ngoại (Bố đẻ của Mẹ)', 'gp-mat-gf')}
+      ${renderTreeNode(ext.maternalGrandmother, 'Bà ngoại (Mẹ đẻ của Mẹ)', 'gp-mat-gm')}
+    </div>
+  `;
+  
+  // Build Generation 2: Parents & Uncles/Aunts
+  let parentsHtml = `
+    <div style="display:flex; gap:12px; justify-content:center; margin-top:15px;">
+      ${renderTreeNode(fam.father, 'Bố ruột', 'p-dad')}
+      ${renderTreeNode(fam.mother, 'Mẹ ruột', 'p-mom')}
+    </div>
+  `;
+  
+  let unclesAuntsHtml = "";
+  if ((ext.uncles && ext.uncles.length > 0) || (ext.aunts && ext.aunts.length > 0)) {
+    let list = [...(ext.uncles || []), ...(ext.aunts || [])];
+    unclesAuntsHtml = `
+      <div style="margin-top:10px; text-align:center;">
+        <span style="font-size:0.65rem; color:var(--color-text-muted);">BÁC, CHÚ, CÔ, DÌ:</span>
+        <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin-top:4px;">
+          ${list.map((u, i) => renderTreeNode(u, u.role, 'uncle-aunt-' + i)).join('')}
+        </div>
+      </div>
+    `;
+  }
+  
+  // Build Generation 3: Player, Spouse, Siblings & Cousins
+  let sibListHtml = fam.siblings && fam.siblings.length > 0
+    ? fam.siblings.map((s, i) => renderTreeNode(s, s.role, 'sibling-' + i)).join('')
+    : "";
+    
+  let cousinListHtml = ext.cousins && ext.cousins.length > 0
+    ? ext.cousins.map((c, i) => renderTreeNode(c, 'Anh em họ', 'cousin-' + i)).join('')
+    : "";
+    
+  let playerNodeHtml = `
+    <div class="tree-node-box" style="background:rgba(6, 182, 212, 0.2); border: 2px solid #22d3ee; padding:6px 10px; border-radius:6px; font-size:0.75rem; text-align:center; min-width:90px;">
+      <div style="font-weight:bold; color:#fff;">${state.character.name}</div>
+      <div style="font-size:0.65rem; color:#22d3ee; margin-top:2px;">CÁ NHÂN BẠN</div>
+      <div style="font-size:0.62rem; color:var(--color-text-muted); margin-top:2px;">${state.character.age} tuổi | ${state.character.job}</div>
+    </div>
+  `;
+  
+  let gen3Html = `
+    <div style="display:flex; flex-direction:column; gap:10px; margin-top:20px; align-items:center;">
+      <div style="display:flex; gap:12px; justify-content:center; align-items:center;">
+        ${sibListHtml}
+        ${playerNodeHtml}
+        ${renderTreeNode(fam.spouse, 'Vợ/Chồng', 'p-spouse')}
+      </div>
+      ${cousinListHtml ? `
+        <div style="margin-top:6px;">
+          <span style="font-size:0.65rem; color:var(--color-text-muted);">ANH EM HỌ (COUSINS):</span>
+          <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin-top:4px;">
+            ${cousinListHtml}
+          </div>
+        </div>
+      ` : ''}
+    </div>
+  `;
+  
+  // Build Generation 4: Children
+  let kidsHtml = "";
+  if (fam.children && fam.children.length > 0) {
+    kidsHtml = `
+      <div style="margin-top:20px; text-align:center;">
+        <span style="font-size:0.65rem; color:var(--color-text-muted); font-weight:bold; letter-spacing:0.5px;">THẾ HỆ F1 (CÁC CON):</span>
+        <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:6px;">
+          ${fam.children.map((c, i) => renderTreeNode(c, `Con ${c.gender === 'Nam' ? 'trai' : 'gái'}`, 'child-' + i)).join('')}
+        </div>
+      </div>
+    `;
+  }
+  
+  // Assemble Tree Container
+  container.innerHTML = `
+    <div style="display:flex; flex-direction:column; gap:15px; min-width:800px; padding:10px;">
+      <!-- Gen 1 -->
+      <div style="display:grid; grid-template-columns:1fr 1fr; border-bottom:1px dashed var(--border-light); padding-bottom:12px;">
+        <div style="text-align:center;">
+          <div style="font-size:0.65rem; color:var(--color-text-muted); margin-bottom:6px;">DÒNG HỌ NỘI (PATERNAL)</div>
+          ${gpPaternalHtml}
+        </div>
+        <div style="text-align:center;">
+          <div style="font-size:0.65rem; color:var(--color-text-muted); margin-bottom:6px;">DÒNG HỌ NGOẠI (MATERNAL)</div>
+          ${gpMaternalHtml}
+        </div>
+      </div>
+      
+      <!-- Gen 2 -->
+      <div style="border-bottom:1px dashed var(--border-light); padding-bottom:12px;">
+        <div style="font-size:0.65rem; color:var(--color-text-muted); text-align:center;">THẾ HỆ BỐ MẸ</div>
+        ${parentsHtml}
+        ${unclesAuntsHtml}
+      </div>
+      
+      <!-- Gen 3 -->
+      <div style="border-bottom:1px dashed var(--border-light); padding-bottom:12px;">
+        <div style="font-size:0.65rem; color:var(--color-text-muted); text-align:center;">THẾ HỆ BẢN THÂN</div>
+        ${gen3Html}
+      </div>
+      
+      <!-- Gen 4 -->
+      <div>
+        ${kidsHtml}
+      </div>
+    </div>
+  `;
+}
+
+function renderTreeNode(member, title, domId) {
+  if (!member) {
+    return `
+      <div class="tree-node-box placeholder" style="border: 1px dashed var(--border-light); padding:10px; border-radius:6px; font-size:0.7rem; text-align:center; min-width:90px; color:var(--color-text-muted);">
+        Chưa có /<br>	ext{${title}}
+      </div>
+    `;
+  }
+  
+  let bg = member.alive ? "rgba(16, 185, 129, 0.15)" : "rgba(255,255,255,0.03)";
+  let border = member.alive ? "1px solid #10b981" : "1px solid var(--border-light)";
+  let labelStyle = member.alive ? "color:#34d399;" : "color:var(--color-text-muted); text-decoration:line-through;";
+  let ageText = member.alive ? member.age + " tuổi" : "Đã mất";
+  
+  return `
+    <div class="tree-node-box clickable" id="node-${domId}" style="background:${bg}; border:${border}; padding:6px 10px; border-radius:6px; font-size:0.7rem; text-align:center; min-width:90px; cursor:pointer;" onclick="interactFamilyTreeMember('${domId}', '${member.name}', '${title}')">
+      <div style="font-weight:bold; ${labelStyle}">${member.name}</div>
+      <div style="font-size:0.62rem; color:var(--color-text-muted); margin-top:2px;">${title}</div>
+      <div style="font-size:0.6rem; color:#fff; margin-top:1px;">${ageText}</div>
+    </div>
+  `;
+}
+
+function interactFamilyTreeMember(domId, name, role) {
+  let char = state.character;
+  
+  // Find member object
+  let target = null;
+  let parentObj = null;
+  
+  let ext = state.family.extended;
+  
+  if (domId === 'gp-pat-gf') target = ext.paternalGrandfather;
+  else if (domId === 'gp-pat-gm') target = ext.paternalGrandmother;
+  else if (domId === 'gp-mat-gf') target = ext.maternalGrandfather;
+  else if (domId === 'gp-mat-gm') target = ext.maternalGrandmother;
+  else if (domId === 'p-dad') target = state.family.father;
+  else if (domId === 'p-mom') target = state.family.mother;
+  else if (domId === 'p-spouse') target = state.family.spouse;
+  else if (domId.startsWith('uncle-aunt-')) {
+    let idx = parseInt(domId.split('-')[2]);
+    let list = [...(ext.uncles || []), ...(ext.aunts || [])];
+    target = list[idx];
+  }
+  else if (domId.startsWith('sibling-')) {
+    let idx = parseInt(domId.split('-')[1]);
+    target = state.family.siblings[idx];
+  }
+  else if (domId.startsWith('cousin-')) {
+    let idx = parseInt(domId.split('-')[1]);
+    target = ext.cousins[idx];
+  }
+  else if (domId.startsWith('child-')) {
+    let idx = parseInt(domId.split('-')[1]);
+    target = state.family.children[idx];
+  }
+  
+  if (!target) return;
+  if (!target.alive) {
+    alert(target.name + " đã mất. Mối liên kết tâm linh vẫn còn mãi.");
+    return;
+  }
+  
+  closePopup('popup-family-tree');
+  
+  state.activeEvent = {
+    title: `TƯƠNG TÁC GIA TỘC: ${target.name.toUpperCase()}`,
+    tag: "family",
+    desc: `Bạn đang đứng trước ${target.name} (${role}, ${target.age} tuổi). Hãy chọn một hành động giao lưu gia tộc:`,
+    options: [
+      {
+        text: "Tặng quà chúc mừng lễ tết (-5.000.000 đ, Thân thiết +15)",
+        action: () => {
+          if (char.cash < 5000000) { alert("Không đủ tiền mặt!"); return; }
+          char.cash -= 5000000;
+          target.relation = Math.min(100, target.relation + 15);
+          addLog(`Bạn tặng hộp quà tết trị giá 5 Triệu đ cho ${target.name} (${role}).`, 'POSITIVE');
+          updateUI();
+        }
+      },
+      {
+        text: "Vay mượn tiền khẩn cấp (Không lãi suất, yêu cầu Thân thiết >70%, nhận 50M)",
+        action: () => {
+          if (target.relation < 70) {
+            alert("Thất bại! Sức tin cậy quá thấp, người thân từ chối cho bạn vay mượn tiền.");
+            return;
+          }
+          char.cash += 50000000;
+          target.relation = Math.max(0, target.relation - 10);
+          addLog(`Bạn mượn khẩn cấp không lãi suất 50 Triệu đ từ người thân ${target.name}.`, 'POSITIVE');
+          updateUI();
+        }
+      },
+      {
+        text: "Hòa giải xung đột xích mích gia đình (Yêu cầu EQ >65)",
+        action: () => {
+          if (char.stats.relationships < 40) {
+            alert("Bạn đang có mối quan hệ xã hội quá kém để hòa giải!");
+            return;
+          }
+          let success = char.dna.eq > 65;
+          if (success) {
+            target.relation = Math.min(100, target.relation + 20);
+            char.stats.relationships = Math.min(100, char.stats.relationships + 10);
+            addLog(`Hòa giải thành công mâu thuẫn gia đình với ${target.name}. Tình cảm gia tộc thắt chặt! `, 'POSITIVE');
+          } else {
+            target.relation = Math.max(0, target.relation - 15);
+            addLog(`Hòa giải thất bại. Cuộc cãi vã trở nên căng thẳng hơn.`, 'NEGATIVE');
+          }
+          updateUI();
+        }
+      },
+      {
+        text: "Nhờ giới thiệu/thăng quan thăng chức (Cần người thân làm chức vị lớn, chi 20M quà biếu)",
+        action: () => {
+          let canRecommend = target.job && (target.job.includes("Bí thư") || target.job.includes("Giám đốc") || target.job.includes("Chánh án") || target.job.includes("Trưởng phòng") || target.job.includes("CTO"));
+          if (!canRecommend) {
+            alert("Người thân của bạn không có đủ tầm ảnh hưởng/chức vụ lớn để nâng đỡ bạn!");
+            return;
+          }
+          if (char.cash < 20000000) {
+            alert("Không đủ 20 Triệu đ mua quà biếu quan chức!");
+            return;
+          }
+          char.cash -= 20000000;
+          
+          if (char.politicsProgress !== undefined) {
+            char.politicsProgress = Math.min(100, char.politicsProgress + 35);
+            addLog(`Nhờ sự can thiệp của ${target.name}, bạn được cộng +35 điểm tiến trình thăng quan chính trị.`, 'POSITIVE');
+          } else if (char.policeProgress !== undefined) {
+            char.policeProgress = Math.min(100, char.policeProgress + 30);
+            addLog(`Nhờ nâng đỡ, bạn nhận +30 điểm tiến trình thăng quân hàm công an.`, 'POSITIVE');
+          } else {
+            char.stats.prestige = Math.min(100, char.stats.prestige + 15);
+            addLog(`Nhờ giới thiệu của ${target.name}, bạn nhận được +15 uy tín thương trường.`, 'POSITIVE');
+          }
+          updateUI();
+        }
+      },
+      {
+        text: "Quay lại",
+        action: () => {
+          setTimeout(() => openFamilyTree(), 50);
+        }
+      }
+    ]
+  };
+  renderEventCard();
+}
+
+
+/* ==========================================================================
+   HELPER & POPUP / CCCD MANAGEMENT
+   ========================================================================== */
+
+function openPopup(id) {
+  if (typeof AudioSynth !== 'undefined' && typeof AudioSynth.playClick === 'function') {
+    AudioSynth.playClick();
+  }
+  let el = document.getElementById(id);
+  if (el) {
+    el.classList.add('active');
+  } else {
+    console.error("Popup element not found:", id);
+  }
+}
+
+function openCitizenIDCard() {
+  let char = state.character;
+  if (!char) return;
+  
+  // Generate citizen ID if not present
+  if (!char.citizenID) {
+    let provinceCode = "030";
+    if (char.province === "Hà Nội") provinceCode = "001";
+    else if (char.province === "TP.HCM") provinceCode = "079";
+    else if (char.province === "Đà Nẵng") provinceCode = "048";
+    else if (char.province === "Hải Phòng") provinceCode = "031";
+    else if (char.province === "Cần Thơ") provinceCode = "092";
+    
+    let genderCode = char.gender === "Nam" ? "0" : "1";
+    let birthCentury = char.age ? (new Date().getFullYear() - char.age) : new Date().getFullYear();
+    let birthYearCode = String(birthCentury).slice(-2);
+    
+    let randomDigits = "";
+    for (let i = 0; i < 6; i++) {
+      randomDigits += Math.floor(Math.random() * 10);
+    }
+    char.citizenID = provinceCode + genderCode + birthYearCode + randomDigits;
+  }
+
+  // Basic info
+  let cccdId = document.getElementById('cccd-id-val');
+  if (cccdId) cccdId.textContent = char.citizenID;
+  
+  let cccdName = document.getElementById('cccd-name-val');
+  if (cccdName) cccdName.textContent = char.name;
+  
+  let cccdGender = document.getElementById('cccd-gender-val');
+  if (cccdGender) cccdGender.textContent = char.gender;
+  
+  let cccdProvince = document.getElementById('cccd-province-val');
+  if (cccdProvince) cccdProvince.textContent = char.province;
+  
+  // DNA
+  let cccdDna = document.getElementById('cccd-dna-val');
+  if (cccdDna) {
+    let dna = char.dna || { iq: 100, eq: 100 };
+    cccdDna.textContent = "IQ: " + (dna.iq || 100) + " | EQ: " + (dna.eq || 100);
+  }
+  
+  // Physical
+  let cccdPhysical = document.getElementById('cccd-physical-val');
+  if (cccdPhysical) {
+    let dna = char.dna || { height: 170, weight: 60 };
+    cccdPhysical.textContent = "Cao " + (dna.height || 170) + "cm | Nặng " + (dna.weight || 60) + "kg";
+  }
+  
+  // Title / Achievement
+  let cccdAch = document.getElementById('cccd-achievement-val');
+  if (cccdAch) {
+    let title = "Công dân thường";
+    if (char.cash > 10000000000) title = "Tài phiệt chục tỷ";
+    else if (char.cash > 1000000000) title = "Đại gia tiền tỷ";
+    if (char.job && (char.job.includes("Chánh án") || char.job.includes("Bí thư") || char.job.includes("Chủ tịch"))) title = "Cán bộ cấp cao";
+    else if (char.job && (char.job.includes("Công an") || char.job.includes("Cảnh sát"))) title = "Sĩ quan Công an";
+    cccdAch.textContent = title;
+  }
+  
+  // Avatar
+  let cccdAvatar = document.getElementById('cccd-avatar-wrapper');
+  if (cccdAvatar) {
+    let avatar = "👶";
+    if (char.age >= 60) avatar = char.gender === "Nam" ? "👴" : "👵";
+    else if (char.age >= 18) avatar = char.gender === "Nam" ? "👨" : "👩";
+    else if (char.age >= 6) avatar = "🧑";
+    cccdAvatar.textContent = avatar;
+  }
+  
+  // Family BG and Education
+  let cccdFamBg = document.getElementById('cccd-family-bg-val');
+  if (cccdFamBg) {
+    cccdFamBg.textContent = char.familyBg ? char.familyBg.name : "Trung lưu";
+  }
+  let cccdEdu = document.getElementById('cccd-education-val');
+  if (cccdEdu) {
+    cccdEdu.textContent = char.education || "Chưa đi học";
+  }
+
+  // Work profile
+  let cccdSector = document.getElementById('cccd-sector-val');
+  if (cccdSector) {
+    cccdSector.textContent = (char.cadreRecord && char.cadreRecord.careerSector) ? char.cadreRecord.careerSector : "Kinh doanh tự do";
+  }
+  
+  let cccdEmployer = document.getElementById('cccd-employer-val');
+  if (cccdEmployer) {
+    let emp = "Tự do";
+    if (char.job && (char.job.includes("Sở") || char.job.includes("UBND") || char.job.includes("Bí thư") || char.job.includes("Công an"))) {
+      emp = "Cơ quan Nhà nước";
+    } else if (char.job && char.job.includes("Sinh viên")) {
+      emp = "Trường Đại học";
+    } else if (char.job && char.job.includes("Học sinh")) {
+      emp = "Trường học THPT/THCS";
+    } else if (char.job && (char.job.includes("Kỹ sư") || char.job.includes("Developer") || char.job.includes("CTO"))) {
+      emp = "Doanh nghiệp Công nghệ";
+    }
+    cccdEmployer.textContent = emp;
+  }
+
+  let cccdGovTitle = document.getElementById('cccd-gov-title-val');
+  if (cccdGovTitle) {
+    cccdGovTitle.textContent = char.job || "Không";
+  }
+
+  let cccdPartyTitle = document.getElementById('cccd-party-title-val');
+  if (cccdPartyTitle) {
+    cccdPartyTitle.textContent = (char.cadreRecord && char.cadreRecord.partyMember) ? (char.cadreRecord.partyTitle || "Đảng viên") : "Quần chúng";
+  }
+
+  let cccdPartyAgeRow = document.getElementById('cccd-party-age-row');
+  let cccdPartyAge = document.getElementById('cccd-party-age-val');
+  if (cccdPartyAgeRow && cccdPartyAge) {
+    if (char.cadreRecord && char.cadreRecord.partyMember) {
+      cccdPartyAgeRow.style.display = "block";
+      cccdPartyAge.textContent = (char.cadreRecord.partyAge || 0) + " năm";
+    } else {
+      cccdPartyAgeRow.style.display = "none";
+    }
+  }
+
+  // Financial Info
+  let cccdSalary = document.getElementById('cccd-salary-val');
+  if (cccdSalary) {
+    cccdSalary.textContent = char.salary ? formatNumber(char.salary) + " đ/tháng" : (char.job.includes("Sinh viên") || char.job.includes("Học sinh") || char.job.includes("Thất nghiệp") ? "0 đ/tháng" : "12.000.000 đ/tháng");
+  }
+
+  let cccdPension = document.getElementById('cccd-pension-val');
+  if (cccdPension) {
+    cccdPension.textContent = (char.cadreRecord && char.cadreRecord.pensionAmount) ? formatNumber(char.cadreRecord.pensionAmount) + " đ/tháng" : "0 đ/tháng";
+  }
+
+  let cccdGrease = document.getElementById('cccd-grease-val');
+  if (cccdGrease) {
+    cccdGrease.textContent = (char.cadreRecord && char.cadreRecord.greaseEarned) ? formatNumber(char.cadreRecord.greaseEarned) + " đ" : "0 đ";
+  }
+
+  let cccdPassive = document.getElementById('cccd-passive-val');
+  if (cccdPassive) {
+    let passiveAmt = 0;
+    if (state.assets && state.assets.realEstate) {
+      passiveAmt += state.assets.realEstate.reduce((sum, r) => sum + (r.rent || 0), 0);
+    }
+    cccdPassive.textContent = formatNumber(passiveAmt) + " đ/tháng";
+  }
+
+  let cccdCreditRating = document.getElementById('cccd-credit-rating-val');
+  if (cccdCreditRating) {
+    let score = char.creditScore || 600;
+    let rating = "B (Trung bình)";
+    if (score >= 800) rating = "AAA (Xuất sắc)";
+    else if (score >= 700) rating = "AA (Tốt)";
+    else if (score >= 600) rating = "A (Khá)";
+    else if (score >= 400) rating = "B (Trung bình)";
+    else rating = "D (Yếu)";
+    cccdCreditRating.textContent = rating;
+  }
+
+  let cccdBhxh = document.getElementById('cccd-bhxh-val');
+  if (cccdBhxh) {
+    let months = (char.cadreRecord && char.cadreRecord.bhxhMonths) ? char.cadreRecord.bhxhMonths : 0;
+    cccdBhxh.textContent = months > 0 ? months + " tháng đóng" : "Chưa đóng";
+  }
+
+  // Adjust join party button
+  let joinBtn = document.getElementById('btn-join-party');
+  if (joinBtn) {
+    if (char.cadreRecord && char.cadreRecord.partyMember) {
+      joinBtn.style.display = "none";
+    } else {
+      joinBtn.style.display = "block";
+    }
+  }
+
+  // Adjust early retirement button
+  let retireBtn = document.getElementById('btn-retire-early-cccd');
+  if (retireBtn) {
+    if (char.age >= 50 && char.job !== "Nghỉ hưu" && char.job !== "Thất nghiệp") {
+      retireBtn.style.display = "block";
+    } else {
+      retireBtn.style.display = "none";
+    }
+  }
+
+  openPopup('popup-citizen-id');
+}
+
+function applyToJoinParty() {
+  let char = state.character;
+  if (!char) return;
+  char.cadreRecord = char.cadreRecord || { partyMember: false, partyAge: 0, partyTitle: "Quần chúng ưu tú" };
+  if (char.cadreRecord.partyMember) {
+    alert("Bạn đã là Đảng viên rồi!");
+    return;
+  }
+  if (char.age < 18) {
+    alert("Yêu cầu từ 18 tuổi trở lên để phấn đấu kết nạp Đảng.");
+    return;
+  }
+  
+  if (char.stats.integrity > 65 && char.stats.intellect > 60) {
+    char.cadreRecord.partyMember = true;
+    char.cadreRecord.partyAge = 0;
+    char.cadreRecord.partyTitle = "Đảng viên dự bị";
+    char.stats.prestige = Math.min(100, char.stats.prestige + 15);
+    if (typeof AudioSynth !== 'undefined' && typeof AudioSynth.playSuccess === 'function') {
+      AudioSynth.playSuccess();
+    }
+    addLog("🚩 THÀNH TỰU: Bạn vinh dự được kết nạp vào Đảng Cộng sản Việt Nam sau thời gian dài phấn đấu ưu tú!", "ACHIEVEMENT");
+    alert("Chúc mừng! Bạn đã được xét duyệt kết nạp vào Đảng Cộng sản Việt Nam.");
+    closePopup('popup-citizen-id');
+    updateUI();
+  } else {
+    alert("Đơn xin kết nạp bị từ chối. Bạn cần tích lũy thêm điểm Liêm chính (>65%) và Trí tuệ (>60%) để chứng tỏ bản lĩnh.");
+  }
+}
+
+function resignFromJob() {
+  let char = state.character;
+  if (!char) return;
+  if (char.job === "Trẻ sơ sinh" || char.job === "Học sinh" || char.job === "Sinh viên") {
+    alert("Bạn chưa đi làm chính thức để từ chức!");
+    return;
+  }
+  if (char.job === "Thất nghiệp" || char.job === "Nghỉ hưu") {
+    alert("Bạn hiện không có việc làm!");
+    return;
+  }
+  let confirmResign = confirm("Bạn có chắc chắn muốn nộp đơn xin nghỉ việc / từ chức vị trí " + char.job + "?");
+  if (confirmResign) {
+    addLog("Bạn đã chính thức nộp đơn nghỉ việc, rời vị trí " + char.job + " và trở thành Thất nghiệp.", "NEGATIVE");
+    char.job = "Thất nghiệp";
+    char.salary = 0;
+    if (char.cadreRecord) {
+      char.cadreRecord.partyTitle = "Quần chúng";
+    }
+    char.stats.prestige = Math.max(0, char.stats.prestige - 20);
+    closePopup('popup-citizen-id');
+    updateUI();
+  }
+}
+
+function retireEarly() {
+  let char = state.character;
+  if (!char) return;
+  if (char.age < 50) {
+    alert("Yêu cầu từ 50 tuổi trở lên để có thể nghỉ hưu dưỡng già.");
+    return;
+  }
+  let confirmRetire = confirm("Bạn có chắc chắn muốn nộp đơn nghỉ hưu? Bạn sẽ nhận lương hưu hàng năm thay vì lương cứng.");
+  if (confirmRetire) {
+    char.cadreRecord = char.cadreRecord || {};
+    char.cadreRecord.isRetired = true;
+    char.cadreRecord.pensionAmount = Math.round((char.salary || 12000000) * 0.70);
+    char.job = "Nghỉ hưu";
+    char.salary = 0;
+    addLog("Bạn nghỉ hưu dưỡng già. Nhận lương hưu trí hàng tháng: " + formatNumber(char.cadreRecord.pensionAmount) + " đ.", "POSITIVE");
+    updateUI();
+  }
+}
+
+function requestEarlyRetirement() {
+  retireEarly();
+  closePopup('popup-citizen-id');
+}
+
+
+/* ==========================================================================
+   EXTENSION: PERSONAL SOCIAL MEDIA INTERACTIVE CONTROLLER
+   ========================================================================== */
+
+let selectedSocialPlatformKey = null;
+
+function openSocialManagement(key) {
+  selectedSocialPlatformKey = key;
+  let p = state.character.socialMedia[key];
+  if (!p) return;
+  
+  openPopup('popup-social-management');
+  
+  document.getElementById('social-platform-title').innerHTML = "📱 " + p.platform.toUpperCase() + " - QUẢN LÝ HOẠT ĐỘNG";
+  
+  let infoEl = document.getElementById('social-channel-info');
+  let statusText = p.created ? "<span style='color:#10b981;font-weight:bold;'>Đã thiết lập</span>" : "<span style='color:#f87171;'>Chưa tạo kênh</span>";
+  let tickText = p.verified ? "<span style='color:#22d3ee;font-weight:bold;'>Đã cấp tích xanh ✔️</span>" : "<span style='color:var(--color-text-muted);'>Chưa xác minh</span>";
+  let mcnText = p.mcn ? "<strong style='color:#fb923c;'>" + p.mcn + "</strong>" : "<span style='color:var(--color-text-muted);'>Không tham gia</span>";
+  
+  let affiliateText = "<span style='color:var(--color-text-muted);'>Tắt kiếm tiền liên kết</span>";
+  if (p.hasAffiliate && p.affiliateProduct) {
+    affiliateText = "<span style='color:#a855f7;font-weight:bold;'>" + p.affiliateProduct + "</span>";
+  }
+  
+  infoEl.innerHTML = 
+    "<div style='text-align:center; font-size:3.5rem; margin-bottom:5px;'>" + p.icon + "</div>" +
+    "<div style='font-weight:700; color:#fff; text-align:center; font-size:0.85rem;'>" + p.platform + "</div>" +
+    "<div style='font-size:0.7rem; color:var(--color-text-muted); text-align:center; margin-bottom:8px;'>Trạng thái: " + statusText + "</div>" +
+    "<div style='font-size:0.7rem; display:flex; flex-direction:column; gap:4px; border-top:1px solid var(--border-light); padding-top:8px;'>" +
+      "<div>❖ Tên kênh: <strong style='color:#22d3ee;'>" + p.name + "</strong></div>" +
+      "<div>❖ Follower: <strong>" + formatNumber(p.followers) + " flws</strong></div>" +
+      "<div>❖ Lượt xem: <strong>" + formatNumber(p.views) + " views</strong></div>" +
+      "<div>❖ Tích xanh: <strong>" + tickText + "</strong></div>" +
+      "<div>❖ Mạng MCN: <strong>" + mcnText + "</strong></div>" +
+      "<div>❖ Liên kết: <strong>" + affiliateText + "</strong></div>" +
+      "<div>❖ Hội viên: <strong>" + (p.membersCount ? formatNumber(p.membersCount) : "0") + " người</strong> (Giá: " + (p.membershipPrice ? formatNumber(p.membershipPrice) + 'đ' : 'Tắt') + ")</div>" +
+    "</div>";
+  
+  let actionsEl = document.getElementById('social-channel-actions');
+  actionsEl.innerHTML = "";
+  
+  if (!p.created) {
+    actionsEl.innerHTML = 
+      "<div style='text-align:center; color:var(--color-text-muted); margin-top:60px; font-size:0.8rem; line-height:1.5;'>" +
+        "Bạn chưa tạo kênh trên nền tảng " + p.platform + ". Hãy khởi tạo ngay hôm nay để bắt đầu con đường trở thành KOLs / Creator triệu view!<br><br>" +
+        "<button class='btn-primary' style='background:#22d3ee; color:#000; width:180px; margin: 10px auto 0 auto;' onclick='createOrRenameSocialChannel()'>🚀 Thiết lập & Tạo kênh</button>" +
+      "</div>";
+    return;
+  }
+  
+  let tickCost = (key === 'youtube' || key === 'x') ? 20000000 : 5000000;
+  let tickBtn = p.verified 
+    ? "<button class='btn-primary' style='background:rgba(255,255,255,0.05); color:var(--color-text-muted); border:1px solid var(--border-light); margin:0;' disabled>✔️ Đã sở hữu Tích xanh chính chủ</button>"
+    : "<button class='btn-primary' style='background:rgba(34,211,238,0.15); color:#22d3ee; border:1px solid rgba(34,211,238,0.3); margin:0;' onclick='buySocialVerifiedTick(" + tickCost + ")'>✔️ Đăng ký mua Tích xanh chính chủ (-" + formatNumber(tickCost) + " đ)</button>";
+    
+  let mcnBtn = p.mcn
+    ? `<button class='btn-primary' style='background:rgba(239,68,68,0.15); color:#f87171; border:1px solid rgba(239,68,68,0.3); margin:0;' onclick="joinSocialMCN('leave')">🚪 Rời mạng lưới MCN hiện tại</button>`
+    : `<button class='btn-primary' style='background:rgba(249,146,60,0.15); color:#fb923c; border:1px solid rgba(249,146,60,0.3); margin:0;' onclick="chooseSocialMCNNetwork()">🤝 Ký hợp đồng gia nhập MCN hàng đầu...</button>`;
+    
+  let affiliateBtn = p.hasAffiliate
+    ? "<button class='btn-primary' style='background:rgba(168,85,247,0.15); color:#c084fc; border:1px solid rgba(168,85,247,0.3); margin:0;' onclick='chooseSocialAffiliateProduct()'>🔗 Cấu hình tiếp thị liên kết (Thay đổi hoặc Hủy)</button>"
+    : "<button class='btn-primary' style='background:rgba(168,85,247,0.15); color:#c084fc; border:1px solid rgba(168,85,247,0.3); margin:0;' onclick='chooseSocialAffiliateProduct()'>🔗 Tham gia tiếp thị liên kết Shopee/Lazada (Nhận hoa hồng thụ động)</button>";
+    
+  actionsEl.innerHTML = 
+    "<button class='btn-primary' style='background:rgba(59,130,246,0.15); color:#60a5fa; border:1px solid rgba(59,130,246,0.3); margin:0;' onclick='createOrRenameSocialChannel()'>✍️ Đổi tên thương hiệu / Kênh cá nhân</button>" +
+    "<div style='border-top:1px dashed var(--border-light); margin:4px 0;'></div>" +
+    "<div style='display:grid; grid-template-columns:1fr 1fr; gap:8px;'>" +
+      `<button class='btn-primary' style='background:#10b981; margin:0;' onclick="postSocialContent('post')">📝 Đăng bài viết / Clip free (Không giới hạn)</button>` +
+      `<button class='btn-primary' style='background:#ca8a04; margin:0;' onclick="postSocialContent('livestream')">🎥 Livestream tương tác free (Không giới hạn)</button>` +
+    "</div>" +
+    "<div style='border-top:1px dashed var(--border-light); margin:4px 0;'></div>" +
+    tickBtn +
+    affiliateBtn +
+    mcnBtn +
+    "<div style='border-top:1px dashed var(--border-light); margin:4px 0;'></div>" +
+    "<div style='display:flex; flex-direction:column; gap:6px;'>" +
+      "<label style='font-size:0.65rem; font-weight:700; color:var(--color-text-muted);'>BƠM QUẢNG CÁO TĂNG TRƯỞNG REACH (ADS):</label>" +
+      "<div style='display:grid; grid-template-columns:1fr 1fr; gap:6px;'>" +
+        "<button class='btn-mini btn-mini-buy' onclick='boostSocialViews(5000000, 10000)'>🚀 Gói 10k (-5 Tr)</button>" +
+        "<button class='btn-mini btn-mini-buy' onclick='boostSocialViews(20000000, 50000)'>🔥 Gói 50k (-20 Tr)</button>" +
+        "<button class='btn-mini btn-mini-buy' onclick='boostSocialViews(70000000, 200000)'>⚡ Gói 200k (-70 Tr)</button>" +
+        "<button class='btn-mini btn-mini-buy' onclick='boostSocialViews(300000000, 1000000)'>💎 Gói Triệu View (-300 Tr)</button>" +
+      "</div>" +
+      "<button class='btn-primary' style='background:rgba(6,182,212,0.2); color:#22d3ee; border:1px solid rgba(6,182,212,0.4); margin:2px 0 0 0; font-size:0.7rem; padding:4px;' onclick='customBoostSocialViews()'>⚙️ Tự nhập số tiền Ads tùy chọn theo ý mình...</button>" +
+    "</div>" +
+    "<div class='form-group' style='margin-top:4px;'>" +
+      "<label style='font-size:0.65rem; font-weight:700; color:var(--color-text-muted);'>CẤP PHÍ THAM GIA HỘI VIÊN (MEMBERSHIP PRICE):</label>" +
+      "<select class='form-select' style='font-size:0.7rem; padding:4px;' onchange='setSocialMembership(this.value)'>" +
+        "<option value='0' " + (p.membershipPrice === 0 ? 'selected' : '') + ">Tắt tính năng hội viên</option>" +
+        "<option value='20000' " + (p.membershipPrice === 20000 ? 'selected' : '') + ">20.000 đ/tháng (Nhiều hội viên tham gia)</option>" +
+        "<option value='50000' " + (p.membershipPrice === 50000 ? 'selected' : '') + ">50.000 đ/tháng</option>" +
+        "<option value='100000' " + (p.membershipPrice === 100000 ? 'selected' : '') + ">100.000 đ/tháng</option>" +
+        "<option value='200000' " + (p.membershipPrice === 200000 ? 'selected' : '') + ">200.000 đ/tháng (Cao cấp, ít hội viên)</option>" +
+      "</select>" +
+    "</div>" +
+    "<div style='margin-top:4px;' id='social-brand-deals'>" +
+      "<button class='btn-primary' style='background:#ca8a04; border:none; margin:0;' onclick='cooperateWithBrand()'>🤝 Nhận hợp đồng quảng cáo ngành hàng (Booking QC)</button>" +
+    "</div>";
+}
+
+function createOrRenameSocialChannel() {
+  let key = selectedSocialPlatformKey;
+  let p = state.character.socialMedia[key];
+  if (!p) return;
+  
+  let currentName = p.name || p.platform;
+  let newName = prompt("Nhập tên thương hiệu / kênh cá nhân mới cho " + p.platform + ":", currentName);
+  if (newName === null) return;
+  newName = newName.trim();
+  if (!newName) newName = p.platform + " Creator";
+  
+  p.name = newName;
+  p.created = true;
+  if (typeof AudioSynth !== 'undefined' && typeof AudioSynth.playSuccess === 'function') {
+    AudioSynth.playSuccess();
+  }
+  addLog("Đã thiết lập kênh mạng xã hội: \"" + p.name + "\" trên nền tảng " + p.platform + ".", "POSITIVE");
+  openSocialManagement(key);
+  renderSocialMediaPanel();
+  updateUI();
+}
+
+function buySocialVerifiedTick(cost) {
+  let char = state.character;
+  let key = selectedSocialPlatformKey;
+  let p = char.socialMedia[key];
+  if (!p) return;
+  
+  if (char.cash < cost) {
+    alert("Bạn không đủ tiền mặt! Cần: " + formatNumber(cost) + " đ");
+    return;
+  }
+  
+  char.cash -= cost;
+  p.verified = true;
+  char.stats.prestige = Math.min(100, char.stats.prestige + 10);
+  if (typeof AudioSynth !== 'undefined' && typeof AudioSynth.playSuccess === 'function') {
+    AudioSynth.playSuccess();
+  }
+  if (typeof EffectEngine !== 'undefined' && typeof EffectEngine.triggerConfetti === 'function') {
+    EffectEngine.triggerConfetti();
+  }
+  addLog("Đã mua tích xanh xác minh danh tính cho kênh \"" + p.name + "\": -" + formatNumber(cost) + " đ.", "POSITIVE");
+  openSocialManagement(key);
+  renderSocialMediaPanel();
+  updateUI();
+}
+
+function postSocialContent(type) {
+  let char = state.character;
+  let key = selectedSocialPlatformKey;
+  let p = char.socialMedia[key];
+  if (!p) return;
+  
+  let factor = 1.0;
+  if (p.verified) factor += 0.5;
+  if (p.mcn) factor += 0.3;
+  
+  if (type === 'post') {
+    let eq = char.dna.eq || 50;
+    let flwsGained = Math.round((50 + Math.floor(Math.random() * 150) + eq * 2) * factor);
+    let viewsGained = flwsGained * (50 + Math.floor(Math.random() * 10));
+    
+    p.followers += flwsGained;
+    if (typeof normalizeSocialStats === 'function') normalizeSocialStats(p);
+    p.views += viewsGained;
+    char.stats.happiness = Math.min(100, char.stats.happiness + 2);
+    
+    if (typeof AudioSynth !== 'undefined' && typeof AudioSynth.playSuccess === 'function') {
+      AudioSynth.playSuccess();
+    }
+    addLog("Đăng nội dung/sản xuất video lên \"" + p.name + "\": Thu hút +" + formatNumber(viewsGained) + " lượt xem, +" + formatNumber(flwsGained) + " người theo dõi.", "POSITIVE");
+    alert("ĐĂNG BÀI THÀNH CÔNG!\n\nKênh \"" + p.name + "\" nhận thêm:\n+ " + formatNumber(viewsGained) + " lượt xem\n+ " + formatNumber(flwsGained) + " người theo dõi");
+  } 
+  else if (type === 'livestream') {
+    let eq = char.dna.eq || 50;
+    let app = char.dna.appearance || 50;
+    let score = (eq + app) / 2;
+    
+    let roll = Math.random();
+    if (roll < 0.85) {
+      let flwsGained = Math.round((100 + Math.floor(Math.random() * 300) + score * 3) * factor);
+      
+      // Số người xem đồng thời bằng 20% lượng follower của kênh, tối thiểu 500 người
+      let liveViewers = Math.round(p.followers * 0.2) + flwsGained * 5;
+      if (liveViewers < 500) liveViewers = 500;
+      
+      let donations = Math.round(flwsGained * (10000 + Math.floor(Math.random() * 5000)));
+      
+      // Mua sản phẩm affiliate trực tiếp khi livestream
+      let affiliateEarns = 0;
+      let affText = "";
+      if (p.hasAffiliate && p.affiliateCommission) {
+        let sales = Math.round(liveViewers * 0.02); // 2% người xem mua hàng trực tiếp
+        if (sales > 0) {
+          affiliateEarns = sales * p.affiliateCommission;
+          char.cash += affiliateEarns;
+          affText = "\n+ Nhận hoa hồng liên kết: +" + formatNumber(affiliateEarns) + " đ (" + formatNumber(sales) + " đơn hàng)";
+        }
+      }
+      
+      p.followers += flwsGained;
+      if (typeof normalizeSocialStats === 'function') normalizeSocialStats(p);
+      p.views += flwsGained * 50;
+      char.cash += donations;
+      
+      if (typeof AudioSynth !== 'undefined' && typeof AudioSynth.playSuccess === 'function') {
+        AudioSynth.playSuccess();
+      }
+      if (typeof EffectEngine !== 'undefined' && typeof EffectEngine.triggerCoinRain === 'function') {
+        EffectEngine.triggerCoinRain();
+      }
+      addLog("Livestream trên \"" + p.name + "\": Thu hút " + formatNumber(liveViewers) + " người xem đồng thời. Donate: +" + formatNumber(donations) + " đ." + (affiliateEarns > 0 ? " Hoa hồng liên kết: +" + formatNumber(affiliateEarns) + " đ." : ""), "POSITIVE");
+      alert("LIVESTREAM THÀNH CÔNG!\n\nThu hút: " + formatNumber(liveViewers) + " người xem trực tiếp\n\nNhận được:\n+ " + formatNumber(flwsGained) + " người theo dõi\n+ " + formatNumber(donations) + " đ tiền mặt donate" + affText);
+    } else {
+      let lost = Math.round(p.followers * 0.05);
+      p.followers = Math.max(0, p.followers - lost);
+      addLog("Lỡ lời cãi nhau với viewer khi livestream trên \"" + p.name + "\", bị anti-fan tẩy chay: -" + formatNumber(lost) + " flws.", "NEGATIVE");
+      alert("PHẢN PHẢN ỨNG NGƯỢC!\n\nBạn lỡ lời xúc phạm người xem, bị tẩy chay mất -" + formatNumber(lost) + " người theo dõi.");
+    }
+  }
+  
+  openSocialManagement(key);
+  renderSocialMediaPanel();
+  updateUI();
+}
+
+function setSocialMembership(val) {
+  let key = selectedSocialPlatformKey;
+  let p = state.character.socialMedia[key];
+  if (!p) return;
+  
+  p.membershipPrice = parseInt(val);
+  if (typeof normalizeSocialStats === 'function') {
+    normalizeSocialStats(p);
+  }
+  if (typeof AudioSynth !== 'undefined' && typeof AudioSynth.playClick === 'function') {
+    AudioSynth.playClick();
+  }
+  addLog("Thay đổi mức giá tham gia Hội viên của kênh \"" + p.name + "\" thành: " + (val > 0 ? formatNumber(val) + " đ/tháng" : "Tắt") + ".");
+  openSocialManagement(key);
+  renderSocialMediaPanel();
+  updateUI();
+}
+
+function toggleSocialAffiliate(enable) {
+  let key = selectedSocialPlatformKey;
+  let p = state.character.socialMedia[key];
+  if (!p) return;
+  
+  p.hasAffiliate = enable;
+  if (typeof AudioSynth !== 'undefined' && typeof AudioSynth.playClick === 'function') {
+    AudioSynth.playClick();
+  }
+  addLog("Cấu hình liên kết tiếp thị Shopee/Lazada của \"" + p.name + "\": " + (enable ? "Kích hoạt" : "Hủy bỏ") + ".");
+  openSocialManagement(key);
+  renderSocialMediaPanel();
+  updateUI();
+}
+
+function joinSocialMCN(action) {
+  let key = selectedSocialPlatformKey;
+  let p = state.character.socialMedia[key];
+  if (!p) return;
+  
+  if (action === 'join') {
+    let mcns = ["Schannel MCN", "Điền Quân Network", "Metub Network", "VTVCab MCN"];
+    let mcn = mcns[Math.floor(Math.random() * mcns.length)];
+    p.mcn = mcn;
+    addLog("Ký hợp đồng độc quyền gia nhập đại gia đình \"" + mcn + "\".", "POSITIVE");
+    alert("GIA NHẬP MCN THÀNH CÔNG!\n\nKênh \"" + p.name + "\" chính thức trực thuộc quản lý của " + mcn + ".");
+  } else {
+    p.mcn = null;
+    addLog("Đơn phương chấm dứt hợp đồng MCN, tự vận hành kênh độc lập.", "NEGATIVE");
+    alert("Đã rời MCN thành công.");
+  }
+  
+  openSocialManagement(key);
+  renderSocialMediaPanel();
+  updateUI();
+}
+
+function boostSocialViews(cost, amount) {
+  let char = state.character;
+  let key = selectedSocialPlatformKey;
+  let p = char.socialMedia[key];
+  if (!p) return;
+  
+  if (char.cash < cost) {
+    alert("Không đủ tiền mặt để thanh toán chiến dịch Ads!");
+    return;
+  }
+  
+  char.cash -= cost;
+  p.views += amount;
+  let newFlws = Math.round(amount / 50);
+  p.followers += newFlws;
+  if (typeof normalizeSocialStats === 'function') normalizeSocialStats(p);
+  
+  if (typeof AudioSynth !== 'undefined' && typeof AudioSynth.playSuccess === 'function') {
+    AudioSynth.playSuccess();
+  }
+  addLog("Chi " + formatNumber(cost) + " đ chạy Ads tăng tương tác: Thu hoạch +" + formatNumber(amount) + " views, +" + formatNumber(newFlws) + " followers.", "POSITIVE");
+  alert("BƠM VIEW THÀNH CÔNG!\n\nReach tăng mạnh:\n+ " + formatNumber(amount) + " lượt xem\n+ " + formatNumber(newFlws) + " người theo dõi");
+  
+  openSocialManagement(key);
+  renderSocialMediaPanel();
+  updateUI();
+}
+
+function cooperateWithBrand() {
+  let char = state.character;
+  let key = selectedSocialPlatformKey;
+  let p = char.socialMedia[key];
+  if (!p) return;
+  
+  if (p.followers < 50000) {
+    alert("Yêu cầu tối thiểu 50.000 người theo dõi để nhận booking từ nhãn hàng!");
+    return;
+  }
+  
+  let brandName = "Shopee Vietnam";
+  let payout = 50000000;
+  
+  if (p.followers > 500000) {
+    brandName = "VinFast EV";
+    payout = 800000000;
+  } else if (p.followers > 200000) {
+    brandName = "Heineken Silver";
+    payout = 250000000;
+  }
+  
+  let roll = Math.random();
+  if (roll < 0.90) {
+    char.cash += payout;
+    char.stats.prestige = Math.min(100, char.stats.prestige + 8);
+    if (typeof AudioSynth !== 'undefined' && typeof AudioSynth.playSuccess === 'function') {
+      AudioSynth.playSuccess();
+    }
+    if (typeof EffectEngine !== 'undefined' && typeof EffectEngine.triggerConfetti === 'function') {
+      EffectEngine.triggerConfetti();
+    }
+    addLog("Hợp tác quảng cáo: Nhận hợp đồng tài trợ từ nhãn hàng " + brandName + ", bỏ túi riêng +" + formatNumber(payout) + " đ.", "ACHIEVEMENT");
+    alert("BOOKING THÀNH CÔNG!\n\nBạn thực hiện chiến dịch quảng cáo cho " + brandName + " thành công.\nNhận thanh toán: + " + formatNumber(payout) + " đ");
+  } else {
+    char.stats.integrity = Math.max(5, char.stats.integrity - 15);
+    addLog("Sự cố PR: Quảng cáo nhãn hàng kém chất lượng cho " + brandName + ", bị cộng đồng mạng bóc phốt và chỉ trích.", "NEGATIVE");
+    alert("SỰ CỐ PR!\n\nQuảng cáo nhãn hàng kém chất lượng gây phản ứng dữ dội. Liêm chính giảm.");
+  }
+  
+  openSocialManagement(key);
+  renderSocialMediaPanel();
+  updateUI();
+}
+
+function processSocialMediaAnnualRevenue(char) {
+  let media = char.socialMedia;
+  if (!media) return;
+  
+  let totalAdRevenue = 0;
+  let totalMemberRevenue = 0;
+  let totalAffiliateRevenue = 0;
+  
+  for (let key in media) {
+    let p = media[key];
+    if (!p.created) continue;
+    
+    let baseGrowth = 100 + Math.floor(Math.random() * 200);
+    if (p.verified) baseGrowth = Math.round(baseGrowth * 1.5);
+    if (p.mcn) baseGrowth = Math.round(baseGrowth * 1.35);
+    p.followers += baseGrowth;
+    if (typeof normalizeSocialStats === 'function') normalizeSocialStats(p);
+    
+    let viewGrowth = baseGrowth * 50;
+    p.views += viewGrowth;
+    
+    p.membershipPrice = p.membershipPrice || 0;
+    if (p.membershipPrice > 0) {
+      let memberRatio = 0.01;
+      if (p.membershipPrice > 100000) memberRatio = 0.002;
+      else if (p.membershipPrice > 50000) memberRatio = 0.005;
+      
+      p.membersCount = Math.round(p.followers * memberRatio);
+      let pEarns = p.membersCount * p.membershipPrice * 12;
+      totalMemberRevenue += pEarns;
+    } else {
+      p.membersCount = 0;
+    }
+    
+    if (p.hasAffiliate) {
+      let affiliateEarns = Math.round(p.followers * 0.05 * (10000 + Math.floor(Math.random() * 5000)));
+      totalAffiliateRevenue += affiliateEarns;
+    }
+    
+    if (p.views > 100000) {
+      let cpm = 100;
+      if (key === 'youtube') cpm = 250;
+      let adEarns = Math.round(p.views * (cpm / 1000));
+      if (p.mcn) {
+        adEarns = Math.round(adEarns * 0.85);
+      }
+      totalAdRevenue += adEarns;
+    }
+
+    // Kiểm tra các mốc Milestone Follower nhận thưởng tiền mặt cực khủng từ nền tảng
+    p.milestonesReached = p.milestonesReached || [];
+    let milestones = [
+      { flws: 10000, bonus: 15000000, name: "Nút Bạc Tập Sự" },
+      { flws: 50000, bonus: 50000000, name: "Nút Đồng Tiêu Biểu" },
+      { flws: 100000, bonus: 200000000, name: "Nút Bạc Vinh Danh" },
+      { flws: 500000, bonus: 1000000000, name: "Nút Vàng Danh Giá" },
+      { flws: 1000000, bonus: 5000000000, name: "Nút Kim Cương Thượng Lưu" }
+    ];
+    milestones.forEach(m => {
+      if (p.followers >= m.flws && !p.milestonesReached.includes(m.flws)) {
+        p.milestonesReached.push(m.flws);
+        char.cash += m.bonus;
+        char.stats.prestige = Math.min(100, char.stats.prestige + 15);
+        addLog("🎉 CỘT MỐC MXH: Kênh \"" + p.name + "\" đạt " + formatNumber(m.flws) + " flws! Nhận tiền thưởng \"" + m.name + "\": +" + formatNumber(m.bonus) + " đ.", "ACHIEVEMENT");
+        if (typeof EffectEngine !== 'undefined' && typeof EffectEngine.triggerConfetti === 'function') {
+          EffectEngine.triggerConfetti();
+        }
+        if (typeof EffectEngine !== 'undefined' && typeof EffectEngine.triggerCoinRain === 'function') {
+          EffectEngine.triggerCoinRain();
+        }
+      }
+    });
+  }
+  
+  let totalRevenue = totalAdRevenue + totalMemberRevenue + totalAffiliateRevenue;
+  if (totalRevenue > 0) {
+    char.cash += totalRevenue;
+    addLog("Thu nhập từ Mạng Xã Hội: Nhận +" + formatNumber(totalRevenue) + " đ (QC: " + formatNumber(totalAdRevenue) + " đ, Hội viên: " + formatNumber(totalMemberRevenue) + " đ, Affiliate: " + formatNumber(totalAffiliateRevenue) + " đ).", "POSITIVE");
+  }
+}
+
+
+/* ==========================================================================
+   HELPER FOR MONTHLY SALARY & STOCK PRICES FLUCTUATIONS
+   ========================================================================== */
+
+function getMonthlySalary() {
+  let char = state.character;
+  if (!char || !char.alive || char.jail) return 0;
+  
+  let jobSalary = 0;
+  
+  if (char.job !== "Trẻ sơ sinh" && char.job !== "Học sinh" && char.job !== "Sinh viên" && char.job !== "Thất nghiệp") {
+    if (char.job === "Nghỉ hưu") {
+      jobSalary = (char.cadreRecord && char.cadreRecord.pensionAmount) ? char.cadreRecord.pensionAmount : 0;
+    } else {
+      let isPolice = char.job.includes("Công an") || char.job.includes("Cảnh sát") || char.job.includes("Cơ động") || char.job.includes("An ninh");
+      if (isPolice && char.militaryRank) {
+        let salaries = { "Thiếu úy": 12000000, "Trung úy": 15000000, "Đại úy": 18000000, "Thiếu tá": 22000000, "Trung tá": 26000000, "Thượng tá": 32000000, "Đại tá": 40000000 };
+        jobSalary = salaries[char.militaryRank] || 12000000;
+      } else if (char.politicsLevel !== undefined && char.politicsLevel >= 1) {
+        jobSalary = char.politicsLevel * 25000000;
+      } else if (char.job.includes("CTO") || char.job.includes("Giám đốc")) {
+        jobSalary = 150000000;
+      } else if (char.job.includes("Senior") || char.job.includes("Quản lý")) {
+        jobSalary = 100000000;
+      } else if (char.job.includes("Junior") || char.job.includes("Chuyên viên")) {
+        jobSalary = 60000000;
+      } else if (char.job.includes("Shipper") || char.job.includes("Công nhân") || char.job.includes("Lao động tự do")) {
+        jobSalary = 15000000;
+      } else {
+        jobSalary = char.salary || 12000000;
+      }
+    }
+  }
+
+  // Cộng lương điều hành / thù lao hội đồng quản trị của các công ty sở hữu (1% định giá/năm)
+  if (char.companies && char.companies.length > 0) {
+    char.companies.forEach(co => {
+      let execSalary = Math.min(1000000000, Math.round((co.valuation * 0.01) / 12));
+      jobSalary += execSalary;
+    });
+  }
+  
+  let socialSalary = 0;
+  if (typeof getSocialMediaMonthlySalary === 'function') {
+    socialSalary = getSocialMediaMonthlySalary();
+  }
+  
+  let listSalary = 0;
+  if (typeof getListCompanyExecutiveSalary === 'function') {
+    listSalary = getListCompanyExecutiveSalary();
+  }
+  
+  return jobSalary + socialSalary + listSalary;
+}
+
+function updateStockMarketPrices() {
+  state.stockPreviousPrices = { ...state.stockPrices };
+  for (let ticker in state.stockPrices) {
+    let price = state.stockPrices[ticker];
+    let changePercent = -0.12 + Math.random() * 0.25;
+    
+    if (Math.random() < 0.05) {
+      changePercent = 0.20 + Math.random() * 0.20;
+    } else if (Math.random() < 0.05) {
+      changePercent = -0.20 - Math.random() * 0.15;
+    }
+    
+    let newPrice = Math.max(1000, Math.round(price * (1 + changePercent)));
+    state.stockPrices[ticker] = newPrice;
+  }
+}
+
+
+/* ==========================================================================
+   EXTENSION: MULTIPLE AFFILIATES, MCNS, AND CUSTOM ADS BOOSTS
+   ========================================================================== */
+
+function chooseSocialAffiliateProduct() {
+  let key = selectedSocialPlatformKey;
+  let p = state.character.socialMedia[key];
+  let char = state.character;
+  if (!p) return;
+  
+  let products = [
+    { name: "Thời trang & Mỹ phẩm (Shopee)", commission: 50, prestige: 5, desc: "Hoa hồng 50đ/follower, cộng 5% Uy tín thương hiệu" },
+    { name: "Đồ gia dụng & Điện tử (Lazada)", commission: 120, prestige: 2, desc: "Hoa hồng 120đ/follower, cộng 2% Uy tín thương hiệu" },
+    { name: "Khóa học trực tuyến (Unica)", commission: 300, prestige: -10, desc: "Hoa hồng cực cao 300đ/follower, nhưng giảm -10% Uy tín do quảng cáo khóa học rác" },
+    { name: "Đồ sưu tầm & Cổ vật (Sàn Cổ Vật)", commission: 500, prestige: 20, desc: "Hoa hồng khủng 500đ/follower, cộng 20% Uy tín thương hiệu. (Yêu cầu Uy tín nhân vật >70%)" }
+  ];
+  
+  state.activeEvent = {
+    title: "LỰA CHỌN SẢN PHẨM TIẾP THỊ LIÊN KẾT (AFFILIATE)",
+    tag: "career",
+    desc: "Hãy chọn ngành hàng/sản phẩm mà bạn muốn gắn link tiếp thị liên kết trên kênh \"" + p.name + "\":",
+    options: products.map(prod => ({
+      text: prod.name + " (" + prod.desc + ")",
+      action: () => {
+        if (prod.name.includes("Cổ vật") && state.character.stats.prestige < 70) {
+          alert("Uy tín thương hiệu của bạn quá thấp để các nhãn hàng cổ vật cao cấp duyệt hợp đồng!");
+          return;
+        }
+        p.hasAffiliate = true;
+        p.affiliateProduct = prod.name;
+        p.affiliateCommission = prod.commission;
+        p.affiliatePrestigeMod = prod.prestige;
+        char.stats.prestige = Math.min(100, Math.max(0, char.stats.prestige + prod.prestige));
+        addLog("Đã gắn link affiliate ngành hàng \"" + prod.name + "\" cho kênh \"" + p.name + "\".", "POSITIVE");
+        updateUI();
+      }
+    })).concat([{
+      text: "Tắt kiếm tiền liên kết (Hủy gắn link)",
+      action: () => {
+        p.hasAffiliate = false;
+        p.affiliateProduct = null;
+        p.affiliateCommission = 0;
+        addLog("Đã hủy gắn link tiếp thị liên kết cho kênh \"" + p.name + "\".");
+        updateUI();
+      }
+    }])
+  };
+  
+  closePopup('popup-social-management');
+  renderEventCard();
+}
+
+function chooseSocialMCNNetwork() {
+  let key = selectedSocialPlatformKey;
+  let p = state.character.socialMedia[key];
+  if (!p) return;
+  
+  let mcns = [
+    { name: "Schannel MCN", cut: 0.15, followerBoost: 1.35, prestigeBoost: 10, desc: "Chia sẻ 15% doanh thu, tăng 35% lượt theo dõi tự nhiên, +10% Uy tín hàng năm" },
+    { name: "Metub Network (YouTube Specialist)", cut: 0.12, followerBoost: 1.50, prestigeBoost: 2, desc: "Chia sẻ 12% doanh thu, tăng 50% lượt theo dõi/views, +2% Uy tín hàng năm" },
+    { name: "Điền Quân Media (Showbiz & Livestream)", cut: 0.20, followerBoost: 1.25, prestigeBoost: 15, desc: "Chia sẻ 20% doanh thu, tăng 25% lượt theo dõi, nhận thêm +30% tiền donate khi Livestream" },
+    { name: "VTVCab Network", cut: 0.10, followerBoost: 1.20, prestigeBoost: 25, desc: "Chia sẻ cực thấp 10% doanh thu, tăng 20% lượt theo dõi, nhận +25% Uy tín quốc gia hàng năm" }
+  ];
+  
+  state.activeEvent = {
+    title: "KÝ HỢP ĐỒNG GIA NHẬP MẠNG LƯỚI ĐA KÊNH (MCN)",
+    tag: "career",
+    desc: "Hãy chọn MCN đối tác chiến lược để ký hợp đồng bảo trợ truyền thông cho kênh \"" + p.name + "\":",
+    options: mcns.map(m => ({
+      text: m.name + " (" + m.desc + ")",
+      action: () => {
+        p.mcn = m.name;
+        p.mcnCut = m.cut;
+        p.mcnFollowerBoost = m.followerBoost;
+        p.mcnPrestigeBoost = m.prestigeBoost;
+        
+        if (typeof AudioSynth !== 'undefined' && typeof AudioSynth.playSuccess === 'function') {
+          AudioSynth.playSuccess();
+        }
+        addLog("Đã ký hợp đồng gia nhập MCN \"" + m.name + "\". Hưởng các quyền lợi tăng trưởng chuyên nghiệp!", "POSITIVE");
+        updateUI();
+      }
+    }))
+  };
+  
+  closePopup('popup-social-management');
+  renderEventCard();
+}
+
+function customBoostSocialViews() {
+  let char = state.character;
+  let key = selectedSocialPlatformKey;
+  let p = char.socialMedia[key];
+  if (!p) return;
+  
+  let valInput = prompt("Nhập số tiền mặt bạn muốn chi để chạy Ads quảng cáo (Ví dụ: 10000000 đ):");
+  if (valInput === null) return;
+  
+  let cost = parseInt(valInput.replace(/[^0-9]/g, ''));
+  if (isNaN(cost) || cost < 1000000) {
+    alert("Số tiền quảng cáo tối thiểu là 1.000.000 đ!");
+    return;
+  }
+  
+  if (char.cash < cost) {
+    alert("Bạn không đủ tiền mặt! Số dư: " + formatNumber(char.cash) + " đ");
+    return;
+  }
+  
+  char.cash -= cost;
+  
+  let amount = cost * 2;
+  p.views += amount;
+  let newFlws = Math.round(amount / 50);
+  p.followers += newFlws;
+  if (typeof normalizeSocialStats === 'function') normalizeSocialStats(p);
+  
+  if (typeof AudioSynth !== 'undefined' && typeof AudioSynth.playSuccess === 'function') {
+    AudioSynth.playSuccess();
+  }
+  addLog("Chi chiến dịch Ads tự chọn " + formatNumber(cost) + " đ: Nhận +" + formatNumber(amount) + " views, +" + formatNumber(newFlws) + " followers.", "POSITIVE");
+  alert("BƠM VIEW THÀNH CÔNG!\n\nNhận được:\n+ " + formatNumber(amount) + " lượt xem\n+ " + formatNumber(newFlws) + " người theo dõi");
+  openSocialManagement(key);
+  renderSocialMediaPanel();
+  updateUI();
+}
+
+
+/* ==========================================================================
+   EXTENSION: HELPER TO UPDATE SOCIAL MEMBERS COUNT DYNAMICALLY
+   ========================================================================== */
+
+function normalizeSocialStats(p) {
+  if (p.followers > 0) {
+    let minViews = p.followers * 50;
+    if (!p.views || p.views < minViews) {
+      p.views = minViews;
+    }
+  }
+  p.membershipPrice = p.membershipPrice || 0;
+  if (p.membershipPrice > 0) {
+    let memberRatio = 0.01;
+    if (p.membershipPrice > 100000) memberRatio = 0.002;
+    else if (p.membershipPrice > 50000) memberRatio = 0.005;
+    
+    p.membersCount = Math.round(p.followers * memberRatio);
+  } else {
+    p.membersCount = 0;
+  }
+}
+
+
+/* ==========================================================================
+   EXTENSION: SOCIAL MEDIA FOLLOWER-BASED MONTHLY SALARY
+   ========================================================================== */
+
+function getSocialMediaMonthlySalary() {
+  let char = state.character;
+  if (!char || !char.alive || !char.socialMedia) return 0;
+  
+  let totalSocialSalary = 0;
+  const salaryPerFollower = {
+    tiktok: 100,
+    youtube: 200,
+    facebook: 80,
+    instagram: 120,
+    threads: 50,
+    x: 150,
+    telegram: 180,
+    zalo: 100
+  };
+  
+  for (let key in char.socialMedia) {
+    let p = char.socialMedia[key];
+    if (p && p.created && p.followers > 0) {
+      let baseRate = salaryPerFollower[key] || 100;
+      let platformSalary = p.followers * baseRate;
+      
+      if (p.verified) platformSalary = Math.round(platformSalary * 1.3);
+      if (p.mcn) platformSalary = Math.round(platformSalary * 1.2);
+      
+      totalSocialSalary += platformSalary;
+    }
+  }
+  return totalSocialSalary;
+}
+
+
+/* ==========================================================================
+   EXTENSION: REAL-TIME PORTFOLIO NET WORTH BREAKDOWN RENDERER
+   ========================================================================== */
+
+function renderNetWorthPortfolio() {
+  let char = state.character;
+  if (!char) return;
+  
+  let cashVal = char.cash || 0;
+  let savingsVal = state.bank ? (state.bank.savings || 0) : 0;
+  
+  let reVal = 0;
+  if (state.assets.realEstate) {
+    reVal = state.assets.realEstate.reduce((acc, curr) => acc + (curr.currentPrice || curr.price || 0), 0);
+  }
+  
+  let vehVal = 0;
+  if (state.assets.vehicles) {
+    vehVal = state.assets.vehicles.reduce((acc, curr) => acc + (curr.price || 0), 0);
+  }
+  
+  let coVal = 0;
+  if (char.companies) {
+    char.companies.forEach(co => {
+      coVal += Math.round(co.valuation * (co.ownershipPercent / 100));
+    });
+  }
+  
+  let stockVal = 0;
+  if (state.assets.stocks) {
+    for (let ticker in state.assets.stocks) {
+      if (state.stockPrices && state.stockPrices[ticker]) {
+        stockVal += state.assets.stocks[ticker].shares * state.stockPrices[ticker];
+      }
+    }
+  }
+  
+  let goldVal = (state.assets.gold || 0) * (state.goldPrice || 82000000);
+  
+  let forexVal = ((state.assets.usd || 0) * 25400) + 
+                 ((state.assets.eur || 0) * 27500) + 
+                 ((state.assets.jpy || 0) * 160);
+  
+  let bondVal = 0;
+  if (state.assets.bonds) {
+    bondVal = state.assets.bonds.reduce((acc, curr) => acc + (curr.amount || 0), 0);
+  }
+  
+  let netWorthVal = cashVal + savingsVal + reVal + vehVal + coVal + stockVal + goldVal + forexVal + bondVal;
+  
+  const setVal = (id, val) => {
+    let el = document.getElementById(id);
+    if (el) el.textContent = formatNumber(val) + " đ";
+  };
+  
+  setVal('portfolio-cash', cashVal);
+  setVal('portfolio-savings', savingsVal);
+  setVal('portfolio-realestate', reVal);
+  setVal('portfolio-vehicles', vehVal);
+  setVal('portfolio-companies', coVal);
+  setVal('portfolio-stocks', stockVal);
+  setVal('portfolio-gold', goldVal);
+  setVal('portfolio-forex', forexVal);
+  setVal('portfolio-bonds', bondVal);
+  setVal('portfolio-networth', netWorthVal);
+}
+
+
+/* ==========================================================================
+   EXTENSION: LISTED STOCKS EXECUTIVE TITLES & SALARIES CONTROLLER
+   ========================================================================== */
+
+function getListCompanyExecutiveSalary() {
+  let char = state.character;
+  if (!char || !state.assets || !state.assets.stocks) return 0;
+  
+  let totalListSalary = 0;
+  for (let ticker in state.assets.stocks) {
+    let playerStock = state.assets.stocks[ticker];
+    if (playerStock && playerStock.shares > 0) {
+      let totalShares = OUTSTANDING_SHARES[ticker] || 50000;
+      let ownershipPct = (playerStock.shares / totalShares) * 100;
+      let currentPrice = state.stockPrices[ticker] || 50000;
+      let companyValuation = totalShares * currentPrice;
+      
+      let rate = 0;
+      if (ownershipPct >= 50) {
+        rate = 0.05; // 5% per year
+      } else if (ownershipPct >= 20) {
+        rate = 0.02; // 2% per year
+      } else if (ownershipPct >= 5) {
+        rate = 0.005; // 0.5% per year
+      }
+      
+      if (rate > 0) {
+        let annualSalary = companyValuation * rate;
+        totalListSalary += Math.round(annualSalary / 12);
+      }
+    }
+  }
+  return totalListSalary;
+}
+
+function getCharacterTitle() {
+  let char = state.character;
+  if (!char || !state.assets || !state.assets.stocks) return char.job;
+  
+  let titles = [];
+  for (let ticker in state.assets.stocks) {
+    let playerStock = state.assets.stocks[ticker];
+    if (playerStock && playerStock.shares > 0) {
+      let totalShares = OUTSTANDING_SHARES[ticker];
+      if (totalShares > 0) {
+        let pct = (playerStock.shares / totalShares) * 100;
+        if (pct >= 50) {
+          titles.push("🏛️ Chủ tịch HĐQT tập đoàn " + ticker + " (Sở hữu: " + pct.toFixed(2) + "%)");
+        } else if (pct >= 20) {
+          titles.push("👥 HĐQT tập đoàn " + ticker + " (Sở hữu: " + pct.toFixed(2) + "%)");
+        } else if (pct >= 5) {
+          titles.push("📈 Cổ đông lớn tập đoàn " + ticker + " (Sở hữu: " + pct.toFixed(2) + "%)");
+        }
+      }
+    }
+  }
+  
+  if (titles.length > 0) {
+    return titles[0]; // Trả về chức vụ cao nhất
+  }
+  return char.job;
+}

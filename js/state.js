@@ -24,12 +24,14 @@ let state = {
     name: "",
     gender: "Nam",
     province: "",
+    citizenID: "",
+    dna: { iq: 100, eq: 100, height: 170, weight: 60, appearance: 50, health: 50 },
     age: 0,
     alive: true,
     jail: false,
     cash: 0,
     job: "Trẻ sơ sinh",
-    companies: [], // Danh sách các công ty Startup đang sở hữu
+    companies: [], 
     education: "Chưa đi học",
     educationStatus: {
       level: "Chưa đi học",
@@ -63,11 +65,17 @@ let state = {
     certs: [], // Chứng chỉ đã đạt: ['ielts7', 'awsCert', ...]
     achievements: [], // Thành tựu đã mở khóa: ['ach_millionaire', ...]
     socialMedia: {
-      tiktok:    { followers: 0, platform: 'TikTok',    icon: '🎵' },
-      youtube:   { followers: 0, platform: 'YouTube',   icon: '▶️' },
-      facebook:  { followers: 0, platform: 'Facebook',  icon: '👍' },
-      instagram: { followers: 0, platform: 'Instagram', icon: '📸' }
+      tiktok:    { created: false, name: "Kênh TikTok", followers: 0, views: 0, repScore: 100, verified: false, mcn: null, membershipPrice: 0, membersCount: 0, editorHired: false, cameramanHired: false, icon: '🎵', platform: 'TikTok' },
+      youtube:   { created: false, name: "Kênh YouTube", followers: 0, views: 0, repScore: 100, verified: false, mcn: null, membershipPrice: 0, membersCount: 0, editorHired: false, cameramanHired: false, icon: '▶️', platform: 'YouTube' },
+      facebook:  { created: false, name: "Trang Facebook", followers: 0, views: 0, repScore: 100, verified: false, mcn: null, membershipPrice: 0, membersCount: 0, editorHired: false, cameramanHired: false, icon: '👍', platform: 'Facebook' },
+      instagram: { created: false, name: "Trang Instagram", followers: 0, views: 0, repScore: 100, verified: false, mcn: null, membershipPrice: 0, membersCount: 0, editorHired: false, cameramanHired: false, icon: '📸', platform: 'Instagram' },
+      threads:   { created: false, name: "Trang Threads", followers: 0, views: 0, repScore: 100, verified: false, mcn: null, membershipPrice: 0, membersCount: 0, editorHired: false, cameramanHired: false, icon: '🧵', platform: 'Threads' },
+      x:         { created: false, name: "Kênh X (Twitter)", followers: 0, views: 0, repScore: 100, verified: false, mcn: null, membershipPrice: 0, membersCount: 0, editorHired: false, cameramanHired: false, icon: '𝕏', platform: 'X (Twitter)' },
+      telegram:  { created: false, name: "Telegram Channel", followers: 0, views: 0, repScore: 100, verified: false, mcn: null, membershipPrice: 0, membersCount: 0, editorHired: false, cameramanHired: false, icon: '📢', platform: 'Telegram' },
+      zalo:      { created: false, name: "Zalo OA", followers: 0, views: 0, repScore: 100, verified: false, mcn: null, membershipPrice: 0, membersCount: 0, editorHired: false, cameramanHired: false, icon: '💬', platform: 'Zalo OA' }
     },
+    activeBookings: [],
+    fixedIncome: [],
     // Biến theo dõi thành tựu
     everJailed: false,
     everDisciplined: false,
@@ -76,9 +84,15 @@ let state = {
     overseasTrips: 0,
     insurances: [], // BHXH, BHYT, BHTN...
     pets: [],       // Danh sách thú cưng: { name, type, age, health }
-    creditScore: 600, // Điểm tín dụng từ 300 - 900
+    creditScore: 600, // Điểm tín dụng từ 0 - 1000
     timeline: [], // Dòng lịch sử cuộc đời
-    will: null, // Di chúc thừa kế: null hoặc "father", "mother", "spouse", "children"
+    will: {
+      beneficiary: "none", // 'spouse', 'children', 'parents', 'charity', 'none'
+      splitShares: 0,
+      splitRealEstate: 0,
+      splitCash: 0,
+      splitGold: 0
+    },
     nationalities: ["Việt Nam"], // Quốc tịch
     lifeGoals: [], // Mục tiêu cuộc đời ngẫu nhiên
     cv: {
@@ -91,22 +105,30 @@ let state = {
       playTime: 0   // Số giờ chơi tích lũy
     },
     bankAccounts: {
-      savings: [],      // Tài khoản tiết kiệm: { bank, amount, rate, monthsLeft }
+      savings: [],      // Tài khoản tiết kiệm: { id, bank, amount, currency, rate, termMonths, monthsLeft, autoRollover, interestMethod }
       creditLimit: 0,   // Hạn mức thẻ tín dụng
       creditBalance: 0, // Dư nợ thẻ tín dụng hiện hữu
       cardType: null,   // Loại thẻ tín dụng
-      beautifulAccount: null // Tài khoản số đẹp
+      beautifulAccount: null, // Tài khoản số đẹp
+      vip: {} // VIP tiers per bank: { bankName: 'Standard' | 'Silver' | 'Gold' | 'Platinum' | 'Diamond' | 'Private Banking' }
     },
     cadreRecord: {
       partyMember: false,
       partyAge: 0,
-      politicalTheory: "Chưa đào tạo", // "Chưa đào tạo", "Sơ cấp", "Trung cấp", "Cao cấp"
-      stateManagement: "Chưa đào tạo", // "Chưa đào tạo", "Chuyên viên", "Chuyên viên chính", "Chuyên viên cao cấp"
-      foreignLanguage: "A2",           // Trình độ ngoại ngữ
-      itCertificate: "Cơ bản",         // Tin học
-      disciplineHistory: [],           // Kỷ luật
-      rewardsHistory: [],              // Khen thưởng
-      confidenceVotes: {               // Phiếu tín nhiệm
+      partyTitle: "Quần chúng ưu tú",
+      careerSector: "Private",
+      bhxhMonths: 0,
+      isRetired: false,
+      pensionAmount: 0,
+      greaseEarned: 0,
+      insuranceStatus: { bhxh: true, lifeInsurance: false, vehicleInsurance: false },
+      politicalTheory: "Chưa đào tạo", 
+      stateManagement: "Chưa đào tạo", 
+      foreignLanguage: "A2",           
+      itCertificate: "Cơ bản",         
+      disciplineHistory: [],           
+      rewardsHistory: [],              
+      confidenceVotes: {               
         high: 0,
         normal: 0,
         low: 0
@@ -141,14 +163,18 @@ let state = {
 
   assets: {
     realEstate: [],
-    vehicles: [], // Danh sách xe cộ sở hữu
-    luxuryItems: [], // Danh sách vật phẩm xa xỉ sở hữu
-    gold: 0,        // Lượng vàng SJC sở hữu (lượng)
-    usd: 0,         // Lượng USD sở hữu
-    eur: 0,         // Lượng EUR sở hữu
-    jpy: 0,         // Lượng JPY sở hữu
-    bonds: [],      // Danh sách trái phiếu sở hữu
-    funds: [],      // Danh sách chứng chỉ quỹ sở hữu
+    vehicles: [], 
+    luxuryItems: [], 
+    gold: 0,        
+    goldAvgPrice: 82000000, 
+    usd: 0,         
+    usdAvgPrice: 24800,   
+    eur: 0,         
+    jpy: 0,         
+    bonds: [],      
+    funds: [],      
+    ultraRich: [],  
+    collectibles: [], 
     stocks: {
       VCB: { shares: 0, avgBuyPrice: 0 }, BID: { shares: 0, avgBuyPrice: 0 }, CTG: { shares: 0, avgBuyPrice: 0 },
       TCB: { shares: 0, avgBuyPrice: 0 }, MBB: { shares: 0, avgBuyPrice: 0 }, VPB: { shares: 0, avgBuyPrice: 0 },
@@ -167,7 +193,18 @@ let state = {
     father: null,
     mother: null,
     spouse: null,
-    children: []
+    siblings: [],
+    children: [],
+    relationshipHistory: [],
+    extended: {
+      paternalGrandfather: null,
+      paternalGrandmother: null,
+      maternalGrandfather: null,
+      maternalGrandmother: null,
+      uncles: [],
+      aunts: [],
+      cousins: []
+    }
   },
 
   rivals: [],
@@ -176,7 +213,11 @@ let state = {
 
 // Định dạng tiền tệ VND
 function formatNumber(num) {
-  return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  if (num === null || num === undefined) return "0";
+  let parsed = parseFloat(num);
+  if (isNaN(parsed) || !isFinite(parsed)) return "0";
+  let rounded = Math.round(parsed);
+  return rounded.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 }
 
 // Khấu trừ nợ nần cưỡng chế khi âm tiền mặt
